@@ -29,6 +29,7 @@ add_library(AchillesUtilities SHARED
     ClebschGordan.cc
     ReferenceHandler.cc
     Console.cc
+    Progress.cc
     Contributors.cc
     Splash.cc
     BuildInfo.cc
