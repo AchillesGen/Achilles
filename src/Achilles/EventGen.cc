@@ -439,7 +439,7 @@ void achilles::EventGen::GenerateEvents(bool batchMode) {
     };
 
     bar.Update(0, status());
-    while(accepted < nevents && !interrupt::Signal()) {
+    while(accepted < nevents && !interrupt::Stopping()) {
         if(GenerateSingleEvent()) accepted++;
         trials++;
         if(update_clock.Elapsed() >= 0.1) {

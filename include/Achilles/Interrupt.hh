@@ -18,6 +18,8 @@ void Install();
 // The signal that requested a stop, or 0
 int Signal();
 std::string Name(int signal);
+// True once a stop was requested; the first call tells the user
+bool Stopping();
 // Throws Interrupted if a stop was requested
 void Check();
 void Clear();

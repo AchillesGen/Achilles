@@ -3,18 +3,18 @@
 
 #include "Achilles/Interrupt.hh"
 
+#include "spdlog/spdlog.h"
+
 #include <csignal>
-#include <unistd.h>
 
 namespace {
 
 volatile std::sig_atomic_t requested = 0;
+bool notified = false;
 
 void RequestStop(int signal) {
     requested = signal;
     std::signal(signal, SIG_DFL);
-    constexpr char message[] = "\nStopping after the current step, interrupt again to quit now\n";
-    [[maybe_unused]] auto written = write(STDERR_FILENO, message, sizeof(message) - 1);
 }
 
 } // namespace
@@ -32,10 +32,19 @@ std::string achilles::interrupt::Name(int signal) {
     return signal == SIGINT ? "SIGINT" : signal == SIGTERM ? "SIGTERM" : std::to_string(signal);
 }
 
+bool achilles::interrupt::Stopping() {
+    if(!requested) return false;
+    // Logged here rather than in the handler, which cannot safely touch the progress line
+    if(!notified) spdlog::warn("Stopping, interrupt again to quit now");
+    notified = true;
+    return true;
+}
+
 void achilles::interrupt::Check() {
-    if(requested) throw Interrupted{};
+    if(Stopping()) throw Interrupted{};
 }
 
 void achilles::interrupt::Clear() {
     requested = 0;
+    notified = false;
 }
