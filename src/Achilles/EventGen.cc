@@ -9,6 +9,7 @@
 #include "Achilles/Event.hh"
 #include "Achilles/EventWriter.hh"
 #include "Achilles/Exception.hh"
+#include "Achilles/Interrupt.hh"
 #include "Achilles/Logging.hh"
 #include "Achilles/NuclearModel.hh"
 #include "Achilles/Nucleus.hh"
@@ -382,20 +383,24 @@ void achilles::EventGen::Initialize() {
 
     spdlog::info("Starting optimization runs for {} process group{}", process_groups.size(),
                  process_groups.size() == 1 ? "" : "s");
+    const bool save_cache = !config.Exists("Cache/Save") || config.GetAs<bool>("Cache/Save");
     for(size_t i = 0; i < process_groups.size(); ++i) {
         auto &group = process_groups[i];
-        group.Optimize();
+        auto checkpoint = [&]() {
+            if(!save_cache) return;
+            if(!cache.SaveState(group)) spdlog::warn("Failed to save cached state for {}", group);
+            if(interrupt::Signal())
+                spdlog::warn("Saved the integration grid of {} to the cache, rerun to continue",
+                             group.Id());
+        };
+        group.Optimize(checkpoint);
         m_group_weights.push_back(group.MaxWeight());
         m_max_weight += group.MaxWeight();
         spdlog::debug("Group weights: {} / {}",
                       fmt::join(m_group_weights.begin(), m_group_weights.end(), ", "),
                       m_max_weight);
 
-        if(!from_cache[i] && (!config.Exists("Cache/Save") || config.GetAs<bool>("Cache/Save"))) {
-            if(!cache.SaveState(group)) {
-                spdlog::warn("Failed to save cached state for {}", group);
-            }
-        }
+        if(!from_cache[i]) checkpoint();
     }
     for(auto &wgt : m_group_weights) wgt /= m_max_weight;
     spdlog::debug("Group weights: {}",
@@ -434,7 +439,7 @@ void achilles::EventGen::GenerateEvents(bool batchMode) {
     };
 
     bar.Update(0, status());
-    while(accepted < nevents) {
+    while(accepted < nevents && !interrupt::Signal()) {
         if(GenerateSingleEvent()) accepted++;
         trials++;
         if(update_clock.Elapsed() >= 0.1) {
@@ -447,8 +452,9 @@ void achilles::EventGen::GenerateEvents(bool batchMode) {
     const double efficiency = static_cast<double>(accepted) / static_cast<double>(trials);
     spdlog::info("Generated {} events in {} ({} trials, {:.2f}% efficiency)", accepted,
                  console::FormatDuration(bar.Elapsed()), trials, 100 * efficiency);
-    tracker.EndStage(
-        fmt::format("{} events, {:.2f}% unweighting efficiency", accepted, 100 * efficiency));
+    tracker.EndStage(fmt::format("{} events{}, {:.2f}% unweighting efficiency", accepted,
+                                 accepted < nevents ? fmt::format(" of {}", nevents) : "",
+                                 100 * efficiency));
     tracker.SetStepState("generate", StepState::done);
 
     // Independent integrals: means and variances add

@@ -6,6 +6,7 @@
 
 #include "Achilles/Console.hh"
 #include "Achilles/Integrand.hh"
+#include "Achilles/Interrupt.hh"
 #include "Achilles/Progress.hh"
 #include "Achilles/Vegas.hh"
 
@@ -178,7 +179,10 @@ template <typename T> void achilles::MultiChannel::operator()(Integrand<T> &func
     func.InitializeTrain();
 
     for(size_t i = 0; i < params.ncalls; ++i) {
-        if(m_progress && i % progress_stride == 0) m_progress(i);
+        if(i % progress_stride == 0) {
+            interrupt::Check();
+            if(m_progress) m_progress(i);
+        }
 
         // Generate needed random numbers
         Random::Instance().Generate(rans);

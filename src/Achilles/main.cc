@@ -8,6 +8,7 @@
 #include "Achilles/FormFactor.hh"
 #include "Achilles/HadronicMapper.hh"
 #include "Achilles/Interactions.hh"
+#include "Achilles/Interrupt.hh"
 #include "Achilles/Logging.hh"
 #include "Achilles/Logo.hh"
 #include "Achilles/NuclearModel.hh"
@@ -143,5 +144,6 @@ int main(int argc, char *argv[]) {
     achilles::InitializeLogging(verbosity, log_verbosity, logFilePath);
     achilles::GenerateEvents(runcard, shargs, batchMode);
 
-    return 0;
+    const int signal = achilles::interrupt::Signal();
+    return signal ? 128 + signal : 0;
 }

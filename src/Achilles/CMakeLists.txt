@@ -30,6 +30,7 @@ add_library(AchillesUtilities SHARED
     ReferenceHandler.cc
     Console.cc
     Progress.cc
+    Interrupt.cc
     Contributors.cc
     Splash.cc
     BuildInfo.cc

@@ -6,6 +6,7 @@
 #include "Achilles/Channels.hh"
 #include "Achilles/Exceptions.hh"
 #include "Achilles/FinalStateMapper.hh"
+#include "Achilles/Interrupt.hh"
 #include "Achilles/MultiChannel.hh"
 #include "Achilles/NuclearModel.hh"
 #include "Achilles/Nucleus.hh"
@@ -417,7 +418,7 @@ void ProcessGroup::RegisterPendingWork() const {
                        m_maxweight == 0 ? max_weight_calls * max_weight_passes : 0);
 }
 
-void ProcessGroup::Optimize() {
+void ProcessGroup::Optimize(const std::function<void()> &checkpoint) {
     // TODO: Clean up this control flow. It is a bit of a mess
     b_optimize = true;
     auto &tracker = RunTracker::Instance();
@@ -434,7 +435,14 @@ void ProcessGroup::Optimize() {
         tracker.SetStepState(PendingKey("optimize"), StepState::running);
         spdlog::info("Optimizing process group {}", label);
         const size_t start = m_integrator.NIterations();
-        m_integrator.Optimize(m_integrand);
+        try {
+            m_integrator.Optimize(m_integrand);
+        } catch(const Interrupted &) {
+            // An unfinished iteration is not part of the saved state
+            checkpoint();
+            throw;
+        }
+        checkpoint();
         tracker.EndStage(fmt::format("{} iterations, rel. err {:.2f}%",
                                      m_integrator.NIterations() - start,
                                      100 * m_integrator.LastResult().RelError()));

@@ -12,6 +12,7 @@
 #include "Achilles/XSecBackend.hh"
 #include "fmt/base.h"
 
+#include <functional>
 #include <optional>
 
 #if __has_include(<filesystem>)
@@ -121,7 +122,8 @@ class ProcessGroup {
     Integrand<FourVector> &GetIntegrand() { return m_integrand; }
     const Integrand<FourVector> &GetIntegrand() const { return m_integrand; }
     bool SetupIntegration(const Settings &);
-    void Optimize();
+    // checkpoint saves the grid once optimized or when interrupted
+    void Optimize(const std::function<void()> &checkpoint);
     void Summary() const;
     double UnweightEff() const;
     double ProcessShare(size_t i) const;

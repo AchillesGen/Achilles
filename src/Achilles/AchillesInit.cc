@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "Achilles/EventGen.hh"
+#include "Achilles/Interrupt.hh"
 #include "Achilles/Logging.hh"
 #include "Achilles/Logo.hh"
 #include "Achilles/Progress.hh"
@@ -50,11 +51,7 @@ void InitializeLogging(int verbosity, int log_verbosity, std::string logfile) {
     CreateLogger(verbosity, log_verbosity, 1, logfile);
     GitInformation();
 
-    // Install signal handlers
-    std::signal(SIGTERM, SignalHandler);
-    std::signal(SIGSEGV, SignalHandler);
-    std::signal(SIGINT, SignalHandler);
-    std::signal(SIGABRT, SignalHandler);
+    interrupt::Install();
 
     // Ensure reference handle is initialized
     achilles::Reference main_ref{achilles::ReferenceType::inspire, "Isaacson:2022cwh",
@@ -105,11 +102,17 @@ void GenerateEvents(const std::string &runcard, std::vector<std::string> &shargs
         generator.Initialize();
         generator.GenerateEvents(batchMode);
         success = "Success";
+    } catch(const Interrupted &) {
+        tracker.EndStage("Stopped");
     } catch(const std::runtime_error &error) {
         spdlog::error(error.what());
         tracker.EndStage("Stopped by an error");
     }
 
+    if(const int signal = interrupt::Signal()) {
+        success = "Interrupted by " + interrupt::Name(signal);
+        spdlog::warn(success);
+    }
     spdlog::debug("Event Run Concluded - " + success);
 
     // The event file is only complete once the generator is destroyed
