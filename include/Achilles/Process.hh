@@ -12,6 +12,7 @@
 #include "Achilles/XSecBackend.hh"
 #include "fmt/base.h"
 
+#include <functional>
 #include <optional>
 
 #if __has_include(<filesystem>)
@@ -61,7 +62,11 @@ class Process {
                           std::vector<Particle> &, std::vector<Particle> &,
                           std::vector<Particle> &) const;
     FourVector ExtractQ(const Event &) const;
-    double UnweightEff() const { return std::abs(m_xsec.Mean()) / m_unweighter->MaxValue(); }
+    // Zero for a process that never contributes, e.g. on a neutron in 1H
+    double UnweightEff() const {
+        const double max = m_unweighter->MaxValue();
+        return max > 0 ? std::abs(m_xsec.Mean()) / max : 0;
+    }
     bool operator==(const Process &other) const { return m_info == other.m_info; }
 
     // Metadata handlers
@@ -108,6 +113,7 @@ class ProcessGroup {
     // Handling physics objects
     Beam *GetBeam() { return m_beam.get(); }
     Nucleus *GetNucleus() { return m_nucleus.get(); }
+    const Nucleus *GetNucleus() const { return m_nucleus.get(); }
     void SetupBackend(const Settings &, std::unique_ptr<NuclearModel>, SherpaInterface *);
     void SetCuts(CutCollection cuts) { m_cuts = std::move(cuts); }
     void SetupLeptons(Event &, std::optional<size_t>) const;
@@ -120,8 +126,22 @@ class ProcessGroup {
     Integrand<FourVector> &GetIntegrand() { return m_integrand; }
     const Integrand<FourVector> &GetIntegrand() const { return m_integrand; }
     bool SetupIntegration(const Settings &);
-    void Optimize();
+    // checkpoint saves the grid once optimized or when interrupted
+    void Optimize(const std::function<void()> &checkpoint);
     void Summary() const;
+    double UnweightEff() const;
+    double ProcessShare(size_t i) const;
+    // True when neither the optimization nor the maximum weight needs to be computed
+    bool IsComplete() const { return !NeedsOptimization() && m_maxweight != 0; }
+    // In nb
+    const StatsData &CrossSection() const { return m_xsec; }
+    // Short id such as "G1"
+    void SetId(std::string id) { m_id = std::move(id); }
+    const std::string &Id() const { return m_id; }
+    std::string Label() const;
+    std::string ModelName() const;
+    void RegisterPendingWork() const;
+    static constexpr size_t max_weight_calls = 100000, max_weight_passes = 3;
     Event GenerateEvent();
     Event SingleEvent(const std::vector<FourVector> &, double);
     const double &MaxWeight() const { return m_maxweight; }
@@ -150,6 +170,7 @@ class ProcessGroup {
 
     // Numerical components
     bool NeedsOptimization() const;
+    std::string PendingKey(const std::string &stage) const;
     MultiChannel m_integrator;
     Integrand<FourVector> m_integrand;
     StatsData m_xsec;
@@ -158,6 +179,7 @@ class ProcessGroup {
     std::vector<double> m_process_weights;
     double m_maxweight{};
     bool b_optimize{true}, b_calc_weights{};
+    std::string m_id;
 };
 
 std::vector<int> AllProcessIDs(const std::vector<ProcessGroup> &);
