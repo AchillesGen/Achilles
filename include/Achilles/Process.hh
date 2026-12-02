@@ -62,7 +62,11 @@ class Process {
                           std::vector<Particle> &, std::vector<Particle> &,
                           std::vector<Particle> &) const;
     FourVector ExtractQ(const Event &) const;
-    double UnweightEff() const { return std::abs(m_xsec.Mean()) / m_unweighter->MaxValue(); }
+    // Zero for a process that never contributes, e.g. on a neutron in 1H
+    double UnweightEff() const {
+        const double max = m_unweighter->MaxValue();
+        return max > 0 ? std::abs(m_xsec.Mean()) / max : 0;
+    }
     bool operator==(const Process &other) const { return m_info == other.m_info; }
 
     // Metadata handlers

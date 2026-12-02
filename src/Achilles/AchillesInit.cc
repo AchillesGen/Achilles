@@ -63,7 +63,7 @@ void InitializeLogging(int verbosity, int log_verbosity, std::string logfile) {
     initialized = true;
 }
 
-void GenerateEvents(const std::string &runcard, std::vector<std::string> &shargs, bool batchMode) {
+bool GenerateEvents(const std::string &runcard, std::vector<std::string> &shargs, bool batchMode) {
     // Python users should be able to call "generate_events()" without needing to initialize_logging
     // first.
     if(!initialized) InitializeLogging(2, 2, "achilles.log");
@@ -82,7 +82,7 @@ void GenerateEvents(const std::string &runcard, std::vector<std::string> &shargs
             }
         } else
             spdlog::error("Achilles: Could not find \"" + runcard + "\".");
-        return;
+        return false;
     }
 
     logTime("Start Time: ");
@@ -129,6 +129,7 @@ void GenerateEvents(const std::string &runcard, std::vector<std::string> &shargs
     tracker.SetResult("Log file", logFilePath);
     tracker.SetResult("References", "References.txt (papers to cite for this run)");
     tracker.PrintSummary(run_clock.Elapsed(), success);
+    return success == "Success";
 }
 
 } // namespace achilles

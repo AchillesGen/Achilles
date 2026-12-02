@@ -142,8 +142,7 @@ int main(int argc, char *argv[]) {
     bool batchMode = args["-b"].asBool();
 
     achilles::InitializeLogging(verbosity, log_verbosity, logFilePath);
-    achilles::GenerateEvents(runcard, shargs, batchMode);
-
+    if(achilles::GenerateEvents(runcard, shargs, batchMode)) return 0;
     const int signal = achilles::interrupt::Signal();
-    return signal ? 128 + signal : 0;
+    return signal ? 128 + signal : 1;
 }
