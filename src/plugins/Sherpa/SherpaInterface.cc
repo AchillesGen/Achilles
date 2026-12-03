@@ -446,11 +446,18 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
            std::find(vertex.in.begin(), vertex.in.end(), vpid) != vertex.in.end()) {
             for(size_t i = 0; i < vertex.Lorentz.size(); ++i) {
                 Vertex_Key *key = Vertex_Key::New({}, NULL, MODEL::s_model, &vertex);
-                std::string ff = LC_Getter::GetObject("D" + vertex.Lorentz[i], *key)->FormFactor();
-                delete key;
+                const std::string lname = "D" + vertex.Lorentz[i];
+                std::unique_ptr<Lorentz_Calculator> lc(LC_Getter::GetObject(lname, *key));
+                key->Delete();
+                if(!lc) {
+                    msg_Out() << vertex << std::endl;
+                    THROW(fatal_error, "Lorentz calculator not implemented '" + lname + "'");
+                }
+                std::string ff = lc->FormFactor();
                 spdlog::trace("For vertex {},{}: found form factor: {}", _hpid, _vpid, ff);
                 std::complex<double> coupling = vertex.Coupling(i);
-                FormFactorInfo::Type type;
+                FormFactorInfo::Type type{};
+                bool recognized = true;
                 if(ff == "F1p")
                     type = FormFactorInfo::Type::F1p;
                 else if(ff == "F1n")
@@ -465,6 +472,13 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
                     type = FormFactorInfo::Type::FA;
                 else if(ff == "FCoh")
                     type = FormFactorInfo::Type::FCoh;
+                else
+                    recognized = false;
+                if(!recognized) {
+                    THROW(fatal_error, "SherpaInterface::FormFactors: Unrecognized form factor " +
+                                           ff + " for vertex (" + std::to_string(_hpid) + ", " +
+                                           std::to_string(_vpid) + ")");
+                }
                 form_factors.push_back({type, coupling});
             }
         }
