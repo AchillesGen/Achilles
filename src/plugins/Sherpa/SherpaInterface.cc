@@ -33,6 +33,7 @@
 #include <ATOOLS/Phys/Particle.H>
 #include <METOOLS/Explicit/Vertex_Key.H>
 #include <bitset>
+#include <cmath>
 #include <queue>
 #include <unordered_set>
 
@@ -488,15 +489,20 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
 }
 
 void achilles::SherpaInterface::RegisterParticles() const {
+    // Sherpa has no isospin, so keep the values from Particles.yml (needed by DeltaInteraction)
+    achilles::ParticleInfo::InitDatabase("data/Particles.yml");
+    auto &db = achilles::ParticleInfo::Database();
     for(const auto &particleEntry : ATOOLS::s_kftable) {
         auto pid = particleEntry.first;
         auto particle = particleEntry.second;
         static constexpr double to_MeV = 1000;
         const auto mass = particle->m_mass * to_MeV;
         const auto width = particle->m_width * to_MeV;
-        // TODO: Handle isospin
+        int isospin = 0;
+        if(auto it = db.find(pid); it != db.end())
+            isospin = static_cast<int>(std::lround(2 * achilles::ParticleInfo(it->second).IsoSpin()));
         auto entry = std::make_shared<ParticleInfoEntry>(
-            pid, mass, width, particle->m_icharge, particle->m_strong, 0, particle->m_spin,
+            pid, mass, width, particle->m_icharge, particle->m_strong, isospin, particle->m_spin,
             particle->m_stable, particle->m_majorana, particle->m_massive, particle->m_hadron,
             particle->m_idname, particle->m_antiname);
         achilles::ParticleInfo::Database()[pid] = entry;
