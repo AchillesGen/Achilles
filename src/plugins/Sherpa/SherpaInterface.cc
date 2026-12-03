@@ -477,8 +477,8 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
                     recognized = false;
                 if(!recognized) {
                     spdlog::warn("SherpaInterface::FormFactors: Unrecognized form factor '{}' for "
-                                "vertex ({}, {}); skipping",
-                                ff, _hpid, _vpid);
+                                 "vertex ({}, {}); skipping",
+                                 ff, _hpid, _vpid);
                     continue;
                 }
                 form_factors.push_back({type, coupling});
@@ -500,7 +500,8 @@ void achilles::SherpaInterface::RegisterParticles() const {
         const auto width = particle->m_width * to_MeV;
         int isospin = 0;
         if(auto it = db.find(pid); it != db.end())
-            isospin = static_cast<int>(std::lround(2 * achilles::ParticleInfo(it->second).IsoSpin()));
+            isospin =
+                static_cast<int>(std::lround(2 * achilles::ParticleInfo(it->second).IsoSpin()));
         auto entry = std::make_shared<ParticleInfoEntry>(
             pid, mass, width, particle->m_icharge, particle->m_strong, isospin, particle->m_spin,
             particle->m_stable, particle->m_majorana, particle->m_massive, particle->m_hadron,

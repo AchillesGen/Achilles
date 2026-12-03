@@ -261,7 +261,7 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
                   amps2 * SpinAvg(process_info), event.Weight());
     double result = amps2 * flux * initial_wgt * SpinAvg(process_info) * event.Weight();
     if(std::isnan(result) || std::isinf(result)) {
-	spdlog::warn("Got nan or inf xsec, setting to 0");
+        spdlog::warn("Got nan or inf xsec, setting to 0");
         result = 0;
     }
     return result;

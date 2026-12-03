@@ -233,7 +233,7 @@ class ParticleInfo {
     bool IsPhoton() const noexcept { return info->id == PID::photon(); }
     bool IsLepton() const noexcept {
         if(std::abs(IntID()) > 10 && std::abs(IntID()) < 19) return true;
-	// include HNL PDGs
+        // include HNL PDGs
         const auto id = std::abs(IntID());
         return id == 9900012 || id == 9900014 || id == 9900016;
     }

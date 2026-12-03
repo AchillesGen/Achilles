@@ -1,7 +1,7 @@
 #include "Achilles/fortran/FNuclearModel.hh"
 #include "Achilles/FourVector.hh"
-#include "Achilles/Particle.hh"
 #include "Achilles/Nucleus.hh"
+#include "Achilles/Particle.hh"
 
 #include <cmath>
 
@@ -46,12 +46,12 @@ FortranModel::FortranModel(const YAML::Node &config, const YAML::Node &form_fact
     }
 
     if(config["NuclearModel"]["PauliBlocking"])
-        throw std::runtime_error(
-            "FortranModel: the PauliBlocking option was removed; the primary vertex is always Pauli "
-            "blocked like the cascade, following the nucleus' FermiGas Type");
+        throw std::runtime_error("FortranModel: the PauliBlocking option was removed; the primary "
+                                 "vertex is always Pauli "
+                                 "blocked like the cascade, following the nucleus' FermiGas Type");
 }
 
-// Tabulate, on p in 1 MeV steps, the fraction of tau-nucleons (tau=proton,neutron) that 
+// Tabulate, on p in 1 MeV steps, the fraction of tau-nucleons (tau=proton,neutron) that
 // the cascade would NOT block for an outgoing momentum p. Averaged over r, the fraction
 // is the nucleon density r^2 rho_tau(r) where p >= kF_tau(r) over the total density sum.
 // Global FG makes kF constant, so this reduces to a step at kF.
@@ -67,7 +67,8 @@ void FortranModel::SetNucleus(std::shared_ptr<Nucleus> nucleus) {
         double total = 0;
         for(size_t i = 0; i < nr; ++i) {
             const double r = (static_cast<double>(i) + 0.5) * dr;
-            weight[i] = r * r * (pid == PID::proton() ? nucleus->ProtonRho(r) : nucleus->NeutronRho(r));
+            weight[i] =
+                r * r * (pid == PID::proton() ? nucleus->ProtonRho(r) : nucleus->NeutronRho(r));
             kf[i] = nucleus->FermiMomentum(r, pid);
             total += weight[i];
         }
@@ -81,7 +82,8 @@ void FortranModel::SetNucleus(std::shared_ptr<Nucleus> nucleus) {
             table[j] = total > 0 ? unblocked / total : 1.0;
         }
     }
-    spdlog::info("FortranModel: primary-vertex Pauli blocking as in the cascade for {}", nucleus->ToString());
+    spdlog::info("FortranModel: primary-vertex Pauli blocking as in the cascade for {}",
+                 nucleus->ToString());
 }
 
 // Probability that the outgoing nucleon is not Pauli blocked, averaged over where the struck

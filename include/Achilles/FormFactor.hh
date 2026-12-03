@@ -441,8 +441,10 @@ class KNFormFactor : public FormFactorImpl, RegistrableFormFactor<KNFormFactor> 
     double r0, ak, RA;
 };
 
-// Fourier-Bessel nuclear charge form factor (de Vries et. al, At. Data Nucl. Data Tables 36 (1987) 495)
-class FourierBesselFormFactor : public FormFactorImpl, RegistrableFormFactor<FourierBesselFormFactor> {
+// Fourier-Bessel nuclear charge form factor (de Vries et. al, At. Data Nucl. Data Tables 36 (1987)
+// 495)
+class FourierBesselFormFactor : public FormFactorImpl,
+                                RegistrableFormFactor<FourierBesselFormFactor> {
   public:
     FourierBesselFormFactor(const YAML::Node &);
     void Evaluate(double, FormFactor::Values &) const override;
