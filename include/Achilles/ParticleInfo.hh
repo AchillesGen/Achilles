@@ -231,7 +231,12 @@ class ParticleInfo {
     bool IsVector() const noexcept { return IntSpin() == 2; }
     bool IsTensor() const noexcept { return IntSpin() == 4; }
     bool IsPhoton() const noexcept { return info->id == PID::photon(); }
-    bool IsLepton() const noexcept { return std::abs(IntID()) > 10 && std::abs(IntID()) < 19; }
+    bool IsLepton() const noexcept {
+        if(std::abs(IntID()) > 10 && std::abs(IntID()) < 19) return true;
+	// include HNL PDGs
+        const auto id = std::abs(IntID());
+        return id == 9900012 || id == 9900014 || id == 9900016;
+    }
     bool IsQuark() const noexcept { return IntID() < 10; }
     bool IsGluon() const noexcept { return info->id == PID::gluon(); }
     bool IsNeutrino() const noexcept {
