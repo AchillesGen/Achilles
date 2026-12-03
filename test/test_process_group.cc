@@ -14,6 +14,8 @@ std::unique_ptr<MockBackend> MockBackend::self = nullptr;
 TEST_CASE("Process Grouping Setup", "[Process]") {
     auto beam = std::make_shared<MockBeam>();
     auto nucleus = std::make_shared<MockNucleus>();
+    // ProcessGroup's constructor tabulates Pauli blocking; a free nucleon keeps it a no-op
+    ALLOW_CALL(*nucleus, NNucleons()).RETURN(size_t{1});
 
     SECTION("Setup Leptons") {
         achilles::ProcessInfo info;
@@ -85,6 +87,8 @@ TEST_CASE("Process Grouping Setup", "[Process]") {
 TEST_CASE("Process Grouping CrossSection", "[Process]") {
     auto beam = std::make_shared<MockBeam>();
     auto nucleus = std::make_shared<MockNucleus>();
+    // ProcessGroup's constructor tabulates Pauli blocking; a free nucleon keeps it a no-op
+    ALLOW_CALL(*nucleus, NNucleons()).RETURN(size_t{1});
     achilles::ProcessInfo info;
     info.m_leptonic = {achilles::PID::electron(), {achilles::PID::electron()}};
     info.m_hadronic = {{achilles::PID::proton()}, {achilles::PID::proton()}};
@@ -117,6 +121,13 @@ TEST_CASE("Process Grouping CrossSection", "[Process]") {
         const MockEvent &cevent = event;
         double weight;
         static constexpr double expected_weight = 10;
+        // CrossSection reads the outgoing nucleon for the Pauli blocking factor
+        const std::vector<achilles::FourVector> momentum = {
+            {1.3e+03, 0.0, 0.0, 1.3e+03},
+            {1.1188e+04, 0.0, 0.0, 0.0},
+            {1.27035325e+03, 6.15441682e+02, -4.52084137e+02, 1.01520877e+03},
+            {1.12176467e+04, -6.15441682e+02, 4.52084137e+02, 2.84791227e+02}};
+        ALLOW_CALL(cevent, Momentum()).LR_RETURN(momentum);
         REQUIRE_CALL(event, Weight()).TIMES(1).LR_RETURN(weight);
         REQUIRE_CALL(*backend, CrossSection(trompeloeil::_, trompeloeil::_))
             .LR_WITH(_1 == cevent)
@@ -150,6 +161,8 @@ TEST_CASE("Process Grouping Single Event", "[Process]") {
                                                 Particle{achilles::PID::neutron()}};
     auto beam = std::make_shared<MockBeam>();
     auto nucleus = std::make_shared<MockNucleus>();
+    // ProcessGroup's constructor tabulates Pauli blocking; a free nucleon keeps it a no-op
+    ALLOW_CALL(*nucleus, NNucleons()).RETURN(size_t{1});
     REQUIRE_CALL(*nucleus, GenerateConfig()).TIMES(1).LR_RETURN(nucleons);
 
     achilles::ProcessInfo info;

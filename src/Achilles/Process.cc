@@ -26,24 +26,55 @@ using achilles::Process;
 using achilles::ProcessGroup;
 using achilles::refParticles;
 
+refParticles Process::PickParticles(const refParticles &protons, const refParticles &neutrons,
+                                    const std::vector<PID> &ids) const {
+    refParticles result;
+    for(size_t i = 0; i < ids.size(); ++i) {
+        const auto &pool = ids[i] == PID::proton() ? protons : neutrons;
+        if(i >= pool.size())
+            throw std::runtime_error(
+                fmt::format("Process: Not enough {} in the nucleus for this process", ids[i]));
+        result.push_back(pool[i]);
+    }
+    return result;
+}
+
 refParticles Process::SelectParticles(const refParticles &protons, const refParticles &neutrons,
                                       const std::vector<PID> &ids,
                                       const std::vector<FourVector> &momenta,
                                       ParticleStatus status) const {
-    refParticles result;
-    for(size_t i = 0; i < ids.size(); ++i) {
-        if(ids[i] == PID::proton()) {
-            result.push_back(protons[i]);
-        } else {
-            result.push_back(neutrons[i]);
-        }
-
-        auto &part = result.back().get();
+    auto result = PickParticles(protons, neutrons, ids);
+    for(size_t i = 0; i < result.size(); ++i) {
+        auto &part = result[i].get();
         part.Momentum() = momenta[i];
         part.Status() = status;
     }
-
     return result;
+}
+
+std::vector<std::optional<size_t>> Process::PositionPartners() const {
+    std::vector<std::optional<size_t>> partners;
+    size_t cur_idx = 0;
+    for(const auto &pid : m_info.m_hadronic.second) {
+        if(ParticleInfo(pid).IsBaryon())
+            partners.emplace_back(cur_idx++);
+        else
+            partners.emplace_back(std::nullopt);
+    }
+    return partners;
+}
+
+bool Process::PauliAllowed(const refParticles &initial, const std::vector<FourVector> &had_out,
+                           const std::shared_ptr<Nucleus> &nucleus) const {
+    if(!nucleus || nucleus->NNucleons() <= 1) return true;
+    const auto partners = PositionPartners();
+    for(size_t i = 0; i < had_out.size(); ++i) {
+        const auto pid = m_info.m_hadronic.second[i];
+        if(!partners[i] || !ParticleInfo(pid).IsNucleon()) continue;
+        const double r = initial[partners[i].value()].get().Position().Magnitude();
+        if(had_out[i].Vec3().Magnitude() < nucleus->FermiMomentum(r, pid)) return false;
+    }
+    return true;
 }
 
 void Process::SetupHadrons(Event &event) const {
@@ -80,13 +111,28 @@ void Process::SetupHadrons(Event &event) const {
 
     // NOTE: The initial state and spectator have to be handled separately
     //       to ensure that they aren't the same particle
-
-    // Select initial state nucleons
-    auto protons = event.Protons(ParticleStatus::background);
-    auto neutrons = event.Neutrons(ParticleStatus::background);
     size_t nsamples = m_info.m_hadronic.first.size();
-    auto sampled_protons = Random::Instance().Sample(nsamples, protons);
-    auto sampled_neutrons = Random::Instance().Sample(nsamples, neutrons);
+    refParticles sampled_protons, sampled_neutrons;
+    constexpr size_t max_attempts = 1000;
+    for(size_t attempt = 0;; ++attempt) {
+        sampled_protons =
+            Random::Instance().Sample(nsamples, event.Protons(ParticleStatus::background));
+        sampled_neutrons =
+            Random::Instance().Sample(nsamples, event.Neutrons(ParticleStatus::background));
+        // std::sample keeps the input order; shuffle so each slot gets a uniformly random nucleon
+        Random::Instance().Shuffle(sampled_protons);
+        Random::Instance().Shuffle(sampled_neutrons);
+        const auto picks =
+            PickParticles(sampled_protons, sampled_neutrons, m_info.m_hadronic.first);
+        if(PauliAllowed(picks, had_out, event.CurrentNucleus())) break;
+        if(attempt + 1 == max_attempts) {
+            spdlog::debug("Process: No unblocked placement found after {} configurations; "
+                          "using the last draw",
+                          max_attempts);
+            break;
+        }
+        event.Hadrons() = event.CurrentNucleus()->GenerateConfig();
+    }
 
     auto initial_states =
         SelectParticles(sampled_protons, sampled_neutrons, m_info.m_hadronic.first, had_in,
@@ -94,9 +140,8 @@ void Process::SetupHadrons(Event &event) const {
     spdlog::debug("Selected initial states: {}", fmt::join(initial_states, ", "));
 
     // Sample for spectators
-    protons = event.Protons(ParticleStatus::background);
-    neutrons = event.Neutrons(ParticleStatus::background);
-    nsamples = m_info.m_hadronic.first.size();
+    auto protons = event.Protons(ParticleStatus::background);
+    auto neutrons = event.Neutrons(ParticleStatus::background);
     sampled_protons = Random::Instance().Sample(nsamples, protons);
     sampled_neutrons = Random::Instance().Sample(nsamples, neutrons);
     auto spectators = SelectParticles(sampled_protons, sampled_neutrons, m_info.m_spectator, spect,
@@ -106,13 +151,11 @@ void Process::SetupHadrons(Event &event) const {
     // Initialize final state hadrons
     // TODO: Handle propagating deltas
     // TODO: Handle selecting position for things like MEC+pion production
-    size_t cur_idx = 0;
+    const auto partners = PositionPartners();
     ThreeVector position;
     for(size_t i = 0; i < had_out.size(); ++i) {
         Particle part(m_info.m_hadronic.second[i]);
-        if(ParticleInfo(m_info.m_hadronic.second[i]).IsBaryon()) {
-            position = initial_states[cur_idx++].get().Position();
-        }
+        if(partners[i]) { position = initial_states[partners[i].value()].get().Position(); }
         part.Status() = ParticleStatus::propagating;
         part.Momentum() = had_out[i];
         part.Position() = position;
@@ -324,7 +367,11 @@ void ProcessGroup::CrossSection(Event &event, std::optional<size_t> process_idx)
     if(!process_idx) {
         double weight = 0;
         for(size_t i = 0; i < m_processes.size(); ++i) {
-            auto process_weight = m_backend->CrossSection(event, m_processes[i]);
+            Particle lep_in;
+            std::vector<Particle> had_in, lep_out, had_out, spect;
+            m_processes[i].ExtractParticles(event, lep_in, had_in, lep_out, had_out, spect);
+            auto process_weight = PauliBlockingFactor(m_processes[i], had_out) *
+                                  m_backend->CrossSection(event, m_processes[i]);
             if(b_calc_weights) m_processes[i].AddWeight(process_weight);
             weight += process_weight;
         }
@@ -332,9 +379,69 @@ void ProcessGroup::CrossSection(Event &event, std::optional<size_t> process_idx)
         if(b_calc_weights) m_xsec += weight;
     } else {
         auto &process = m_processes[process_idx.value()];
-        auto weight = m_backend->CrossSection(event, process);
+        Particle lep_in;
+        std::vector<Particle> had_in, lep_out, had_out, spect;
+        process.ExtractParticles(event, lep_in, had_in, lep_out, had_out, spect);
+        auto weight =
+            PauliBlockingFactor(process, had_out) * m_backend->CrossSection(event, process);
         event.Weight() = process.Unweight(weight);
     }
+}
+
+void ProcessGroup::PauliBlocker(std::shared_ptr<Nucleus> nucleus) {
+    for(auto &table : m_pauli_unblocked) table.clear();
+    if(!nucleus || nucleus->NNucleons() <= 1) return;
+
+    constexpr size_t npts = 1001, nr = 4000;
+    const double rmax = nucleus->Radius(), dr = rmax / static_cast<double>(nr);
+    for(const auto &pid_in : {PID::proton(), PID::neutron()}) {
+        std::vector<double> weight(nr);
+        double total = 0;
+        for(size_t i = 0; i < nr; ++i) {
+            const double r = (static_cast<double>(i) + 0.5) * dr;
+            weight[i] =
+                r * r * (pid_in == PID::proton() ? nucleus->ProtonRho(r) : nucleus->NeutronRho(r));
+            total += weight[i];
+        }
+        for(const auto &pid_out : {PID::proton(), PID::neutron()}) {
+            std::vector<double> kf(nr);
+            for(size_t i = 0; i < nr; ++i)
+                kf[i] = nucleus->FermiMomentum((static_cast<double>(i) + 0.5) * dr, pid_out);
+            auto &table = m_pauli_unblocked[PauliTableIndex(pid_in, pid_out)];
+            table.resize(npts);
+            for(size_t j = 0; j < npts; ++j) {
+                const double p = static_cast<double>(j) * m_pauli_dp;
+                double unblocked = 0;
+                for(size_t i = 0; i < nr; ++i)
+                    if(p >= kf[i]) unblocked += weight[i];
+                table[j] = total > 0 ? unblocked / total : 1.0;
+            }
+        }
+    }
+    spdlog::info("ProcessGroup: primary-vertex Pauli blocking as in the cascade for {}",
+                 nucleus->ToString());
+}
+
+double ProcessGroup::PauliBlockingFactor(const PID &struck, const Particle &outgoing) const {
+    if(!outgoing.Info().IsNucleon() || !ParticleInfo(struck).IsNucleon()) return 1.0;
+    const auto &table = m_pauli_unblocked[PauliTableIndex(struck, outgoing.ID())];
+    if(table.empty()) return 1.0;
+    const double x = outgoing.Momentum().Vec3().Magnitude() / m_pauli_dp;
+    if(x >= static_cast<double>(table.size() - 1)) return 1.0;
+    const auto i = static_cast<size_t>(x);
+    return table[i] + (x - static_cast<double>(i)) * (table[i + 1] - table[i]);
+}
+
+double ProcessGroup::PauliBlockingFactor(const Process &process,
+                                         const std::vector<Particle> &had_out) const {
+    const auto partners = process.PositionPartners();
+    const auto &struck = process.Info().m_hadronic.first;
+    double factor = 1.0;
+    for(size_t i = 0; i < had_out.size(); ++i) {
+        if(!partners[i]) continue;
+        factor *= PauliBlockingFactor(struck[partners[i].value()], had_out[i]);
+    }
+    return factor;
 }
 
 size_t ProcessGroup::SelectProcess() const {
