@@ -22,6 +22,7 @@
 #include "docopt.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <ctime>
 #include <dlfcn.h>
 #include <filesystem>
@@ -200,5 +201,6 @@ int main(int argc, char *argv[]) {
     time_t endTime = logTime("End Time: ");
     spdlog::info("Run Duration: " + formatTime(endTime - startTime));
 
-    return 0;
+    // prevent SIGSEGV during static teardown after a successful run
+    std::_Exit(success == "Success!" ? 0 : 1);
 }

@@ -100,6 +100,7 @@ achilles::EventGen::EventGen(const std::string &configFile, std::vector<std::str
         spdlog::debug("Initializing nuclear models");
         auto models = LoadModels(config);
         for(auto &model : models) {
+            model.second->SetNucleus(nucleus);
             auto groups = ProcessGroup::ConstructGroups(config, model.second.get(), beam, nucleus);
             for(auto &group : groups) {
                 for(const auto &process : group.second.Processes())

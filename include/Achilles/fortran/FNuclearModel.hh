@@ -64,6 +64,11 @@ class FortranModel : public NuclearModel, RegistrableNuclearModel<FortranModel> 
         return result;
     }
 
+    void SetNucleus(std::shared_ptr<Nucleus>) override;
+    double PauliBlockingFactor(const Particle &) const;
+    double m_pauli_dp{1.0};
+    std::vector<double> m_pauli_unblocked_p, m_pauli_unblocked_n;
+
     mutable bool is_hydrogen{false};
     mutable bool is_free_neutron{false};
     const WardGauge m_ward;

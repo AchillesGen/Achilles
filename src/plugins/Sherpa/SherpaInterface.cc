@@ -33,6 +33,7 @@
 #include <ATOOLS/Phys/Particle.H>
 #include <METOOLS/Explicit/Vertex_Key.H>
 #include <bitset>
+#include <cmath>
 #include <queue>
 #include <unordered_set>
 
@@ -125,6 +126,10 @@ bool SherpaInterface::Initialize(YAML::Node &sherpa_settings) {
     p_sherpa = new SHERPA::Sherpa(stream_sherpa_settings);
     spdlog::trace("Initializing the Sherpa run");
     p_sherpa->InitializeTheRun();
+    for(const auto &pid : {1000060120l, 1000180400l}) { // 12C, 40Ar
+        auto it = ATOOLS::s_kftable.find(pid);
+        if(it != ATOOLS::s_kftable.end()) it->second->m_priority = 99;
+    }
     spdlog::trace("Initializing the Sherpa event handler");
     p_sherpa->InitializeTheEventHandler();
     spdlog::info("Sherpa: Initialization finished");
@@ -446,11 +451,14 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
            std::find(vertex.in.begin(), vertex.in.end(), vpid) != vertex.in.end()) {
             for(size_t i = 0; i < vertex.Lorentz.size(); ++i) {
                 Vertex_Key *key = Vertex_Key::New({}, NULL, MODEL::s_model, &vertex);
-                std::string ff = LC_Getter::GetObject("D" + vertex.Lorentz[i], *key)->FormFactor();
-                delete key;
+                Lorentz_Calculator *lc = LC_Getter::GetObject("D" + vertex.Lorentz[i], *key);
+                std::string ff = lc->FormFactor();
+                delete lc;
+                key->Delete();
                 spdlog::trace("For vertex {},{}: found form factor: {}", _hpid, _vpid, ff);
                 std::complex<double> coupling = vertex.Coupling(i);
-                FormFactorInfo::Type type;
+                FormFactorInfo::Type type{};
+                bool recognized = true;
                 if(ff == "F1p")
                     type = FormFactorInfo::Type::F1p;
                 else if(ff == "F1n")
@@ -465,6 +473,14 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
                     type = FormFactorInfo::Type::FA;
                 else if(ff == "FCoh")
                     type = FormFactorInfo::Type::FCoh;
+                else
+                    recognized = false;
+                if(!recognized) {
+                    spdlog::warn("SherpaInterface::FormFactors: Unrecognized form factor '{}' for "
+                                 "vertex ({}, {}); skipping",
+                                 ff, _hpid, _vpid);
+                    continue;
+                }
                 form_factors.push_back({type, coupling});
             }
         }
@@ -473,15 +489,21 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
 }
 
 void achilles::SherpaInterface::RegisterParticles() const {
+    // Sherpa has no isospin, so keep the values from Particles.yml (needed by DeltaInteraction)
+    achilles::ParticleInfo::InitDatabase("data/Particles.yml");
+    auto &db = achilles::ParticleInfo::Database();
     for(const auto &particleEntry : ATOOLS::s_kftable) {
         auto pid = particleEntry.first;
         auto particle = particleEntry.second;
         static constexpr double to_MeV = 1000;
         const auto mass = particle->m_mass * to_MeV;
         const auto width = particle->m_width * to_MeV;
-        // TODO: Handle isospin
+        int isospin = 0;
+        if(auto it = db.find(pid); it != db.end())
+            isospin =
+                static_cast<int>(std::lround(2 * achilles::ParticleInfo(it->second).IsoSpin()));
         auto entry = std::make_shared<ParticleInfoEntry>(
-            pid, mass, width, particle->m_icharge, particle->m_strong, 0, particle->m_spin,
+            pid, mass, width, particle->m_icharge, particle->m_strong, isospin, particle->m_spin,
             particle->m_stable, particle->m_majorana, particle->m_massive, particle->m_hadron,
             particle->m_idname, particle->m_antiname);
         achilles::ParticleInfo::Database()[pid] = entry;

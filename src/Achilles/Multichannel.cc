@@ -135,6 +135,10 @@ void achilles::MultiChannel::PrintIteration() const {
             spdlog::error("Unexpected nan encountered in MultiChannel. Aborting.");
             throw std::runtime_error("Encountered nan in MultiChannel.");
         }
+        if(std::isinf(item)) {
+            spdlog::error("Unexpected inf encountered in MultiChannel. Aborting.");
+            throw std::runtime_error("Encountered inf in MultiChannel.");
+        }
     }
 
     double scale = UnitScale(m_units);

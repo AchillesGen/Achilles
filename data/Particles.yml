@@ -50,6 +50,7 @@ Particles:
     - Particle: [14,     0.0, 0.0,  0, 0, 0, 1, 1, 0, false, false,  nu_mu, nu_mubar]
     - Particle: [15, 1776.86, 0.0, -3, 0, 0, 1, 1, 0,  true, false,   tau-, tau+]
     - Particle: [16,     0.0, 0.0,  0, 0, 0, 1, 1, 0, false, false, nu_tau, nu_taubar]
+    - Particle: [9900012, 150.0, 1.0e-3, 0, 0, 0, 1, 1, 0, true, false, N, N~]
 
     # Gauge Bosons
     - Particle: [21,     0.0,     0.0, 0, 8, 0, 2, 1, 1, false, false,  gluon, gluon]

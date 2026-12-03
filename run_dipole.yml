@@ -1,0 +1,160 @@
+Main:
+  NEvents: 10000
+  HardCuts: false
+  EventCuts: false
+  DoRotate: false
+  RunDecays: False
+  Output:
+      Format: NuHepMC
+      Name: dipole_scan/output/dipole_mn0.020_dmu5.742e-06_Gamma1.000e-06_uBnumu_flux_PBLocal.hepmc
+      Zipped: True
+
+SherpaOptions:
+  MODEL: DipolePortal_Dirac_UFO
+  UFO_PARAM_CARD: dipole_scan/params_mn0.020_dmu5.742e-06_Gamma1.000e-06.dat
+
+Processes:
+  - Leptons: [14, [9900012]]
+
+Beams:
+  - Beam:
+      PID: 14
+      Beam Params:
+        Type: Spectrum
+        Histogram: flux/microboone_NCpi0_numu.dat
+
+Cascade:
+  Run: True
+  Interactions:
+    - Name: NucleonNucleon
+      Options:
+        Mode: GiBUU
+        ResonanceMode: Decay
+        ExpSup: 0.0
+    - Name: ConstantInteraction
+      Options:
+        InitialStates:
+          - Incoming: [-211, 2112] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [-211, 2112]
+                CrossSection: 0
+          - Incoming: [-211, 2212] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [-211, 2212]
+                CrossSection: 0
+          - Incoming: [211, 2112] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [211, 2112]
+                CrossSection: 0
+          - Incoming: [211, 2212] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [211, 2212]
+                CrossSection: 0
+          - Incoming: [-111, 2112] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [-111, 2112]
+                CrossSection: 0
+          - Incoming: [-111, 2212] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [-111, 2212]
+                CrossSection: 0
+          - Incoming: [111, 2112] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [111, 2112]
+                CrossSection: 0
+          - Incoming: [111, 2212] # setting pion interactions to 0
+            Outgoing:
+              - Outgoing: [111, 2212]
+                CrossSection: 0
+          - Incoming: [22, 2112]
+            Outgoing:
+              - Outgoing: [22, 2112]
+                CrossSection: 0
+          - Incoming: [22, 2212]
+            Outgoing:
+              - Outgoing: [22, 2212]
+                CrossSection: 0
+          - Incoming: [3112, 2112]
+            Outgoing:
+              - Outgoing: [3112, 2112]
+                CrossSection: 0
+          - Incoming: [3112, 2212]
+            Outgoing:
+              - Outgoing: [3212, 2112]
+                CrossSection: 0
+          - Incoming: [321, 2212]
+            Outgoing:
+              - Outgoing: [321, 2212]
+                CrossSection: 0
+          - Incoming: [321, 2112]
+            Outgoing:
+              - Outgoing: [321, 2112]
+                CrossSection: 0
+          - Incoming: [3122, 2212]
+            Outgoing:
+              - Outgoing: [3122, 2212]
+                CrossSection: 0
+          - Incoming: [3122, 2112]
+            Outgoing:
+              - Outgoing: [3122, 2112]
+                CrossSection: 0
+          - Incoming: [3212, 2212]
+            Outgoing:
+              - Outgoing: [3212, 2212]
+                CrossSection: 0
+          - Incoming: [3212, 2112]
+            Outgoing:
+              - Outgoing: [3212, 2112]
+                CrossSection: 0
+          - Incoming: [3222, 2112]
+            Outgoing:
+              - Outgoing: [3222, 2112]
+                CrossSection: 0
+          - Incoming: [3222, 2212]
+            Outgoing:
+              - Outgoing: [3222, 2212]
+                CrossSection: 0
+          - Incoming: [311, 2112]
+            Outgoing:
+              - Outgoing: [311, 2112]
+                CrossSection: 0
+          - Incoming: [311, 2212]
+            Outgoing:
+              - Outgoing: [311, 2212]
+                CrossSection: 0
+  Step: 0.04
+  Probability: Cylinder
+  InMedium: None
+  PotentialProp: False
+  Algorithm: Base
+
+NuclearModels:
+ - NuclearModel:
+    Model: FortranModel
+    Name: QE_Spectral_Func
+    ConfigFile: data/info_Ar40_pke.data
+    FormFactorFile: "FormFactors.yml"
+    Ward: None
+    PauliBlocking:
+      Mode: Local
+      ProtonDensity: data/densities/rho_Ar_p.txt
+      NeutronDensity: data/densities/rho_Ar_n.txt
+
+Nuclei:
+  - Nucleus: !include "data/default/40Ar.yml"
+
+Options:
+  Initialize:
+    Seed: 123456789
+    Accuracy: 5e-2
+  Unweighting:
+    Name: Percentile
+    percentile: 99
+
+Cache:
+  Save: False
+  Load: False
+
+Backend:
+  Name: SherpaLeptonic
+  Options: {FormFactorFile: "FormFactors.yml"}

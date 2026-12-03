@@ -251,6 +251,7 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
         }
     }
     p_sherpa->FillAmplitudes(spin_amps);
+    if(std::isnan(amps2) || std::isinf(amps2)) amps2 = 0;
 
     auto flux = FluxFactor(lepton_in.Momentum(), hadron_in[0].Momentum(), process_info);
     size_t nprotons = event.CurrentNucleus()->NProtons();
@@ -258,7 +259,12 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
     auto initial_wgt = InitialStateFactor(nprotons, nneutrons, hadron_in, spect);
     spdlog::debug("flux = {}, initial_wgt = {}, amps2 = {}, ps_weight = {}", flux, initial_wgt,
                   amps2 * SpinAvg(process_info), event.Weight());
-    return amps2 * flux * initial_wgt * SpinAvg(process_info) * event.Weight();
+    double result = amps2 * flux * initial_wgt * SpinAvg(process_info) * event.Weight();
+    if(std::isnan(result) || std::isinf(result)) {
+        spdlog::warn("Got nan or inf xsec, setting to 0");
+        result = 0;
+    }
+    return result;
 }
 
 achilles::Currents
