@@ -446,11 +446,14 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
            std::find(vertex.in.begin(), vertex.in.end(), vpid) != vertex.in.end()) {
             for(size_t i = 0; i < vertex.Lorentz.size(); ++i) {
                 Vertex_Key *key = Vertex_Key::New({}, NULL, MODEL::s_model, &vertex);
-                std::string ff = LC_Getter::GetObject("D" + vertex.Lorentz[i], *key)->FormFactor();
-                delete key;
+                Lorentz_Calculator *lc = LC_Getter::GetObject("D" + vertex.Lorentz[i], *key);
+                std::string ff = lc->FormFactor();
+                delete lc;
+                key->Delete();
                 spdlog::trace("For vertex {},{}: found form factor: {}", _hpid, _vpid, ff);
                 std::complex<double> coupling = vertex.Coupling(i);
-                FormFactorInfo::Type type;
+                FormFactorInfo::Type type{};
+                bool recognized = true;
                 if(ff == "F1p")
                     type = FormFactorInfo::Type::F1p;
                 else if(ff == "F1n")
@@ -465,6 +468,14 @@ std::vector<achilles::FormFactorInfo> SherpaInterface::FormFactors(int _hpid, in
                     type = FormFactorInfo::Type::FA;
                 else if(ff == "FCoh")
                     type = FormFactorInfo::Type::FCoh;
+                else
+                    recognized = false;
+                if(!recognized) {
+                    spdlog::warn("SherpaInterface::FormFactors: Unrecognized form factor '{}' for "
+                                "vertex ({}, {}); skipping",
+                                ff, _hpid, _vpid);
+                    continue;
+                }
                 form_factors.push_back({type, coupling});
             }
         }
