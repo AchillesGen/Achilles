@@ -1,6 +1,9 @@
 #include "Achilles/fortran/FNuclearModel.hh"
 #include "Achilles/FourVector.hh"
 #include "Achilles/Particle.hh"
+#include "Achilles/Nucleus.hh"
+
+#include <cmath>
 
 using achilles::FortranModel;
 using achilles::NuclearModel;
@@ -41,6 +44,55 @@ FortranModel::FortranModel(const YAML::Node &config, const YAML::Node &form_fact
                                modelname, filename);
         throw std::runtime_error(msg);
     }
+
+    if(config["NuclearModel"]["PauliBlocking"])
+        throw std::runtime_error(
+            "FortranModel: the PauliBlocking option was removed; the primary vertex is always Pauli "
+            "blocked like the cascade, following the nucleus' FermiGas Type");
+}
+
+// Tabulate, on p in 1 MeV steps, the fraction of tau-nucleons (tau=proton,neutron) that 
+// the cascade would NOT block for an outgoing momentum p. Averaged over r, the fraction
+// is the nucleon density r^2 rho_tau(r) where p >= kF_tau(r) over the total density sum.
+// Global FG makes kF constant, so this reduces to a step at kF.
+void FortranModel::SetNucleus(std::shared_ptr<Nucleus> nucleus) {
+    m_pauli_unblocked_p.clear();
+    m_pauli_unblocked_n.clear();
+    if(!nucleus || nucleus->NNucleons() <= 1) return; // free nucleon: nothing to block
+
+    constexpr size_t npts = 1001, nr = 4000;
+    const double rmax = nucleus->Radius(), dr = rmax / static_cast<double>(nr);
+    for(const auto &pid : {PID::proton(), PID::neutron()}) {
+        std::vector<double> weight(nr), kf(nr);
+        double total = 0;
+        for(size_t i = 0; i < nr; ++i) {
+            const double r = (static_cast<double>(i) + 0.5) * dr;
+            weight[i] = r * r * (pid == PID::proton() ? nucleus->ProtonRho(r) : nucleus->NeutronRho(r));
+            kf[i] = nucleus->FermiMomentum(r, pid);
+            total += weight[i];
+        }
+        auto &table = pid == PID::proton() ? m_pauli_unblocked_p : m_pauli_unblocked_n;
+        table.resize(npts);
+        for(size_t j = 0; j < npts; ++j) {
+            const double p = static_cast<double>(j) * m_pauli_dp;
+            double unblocked = 0;
+            for(size_t i = 0; i < nr; ++i)
+                if(p >= kf[i]) unblocked += weight[i];
+            table[j] = total > 0 ? unblocked / total : 1.0;
+        }
+    }
+    spdlog::info("FortranModel: primary-vertex Pauli blocking as in the cascade for {}", nucleus->ToString());
+}
+
+// Probability that the outgoing nucleon is not Pauli blocked, averaged over where the struck
+// nucleon sits; 1 for hydrogen / no nucleus.
+double FortranModel::PauliBlockingFactor(const Particle &nucleon) const {
+    const auto &table = nucleon.ID() == PID::proton() ? m_pauli_unblocked_p : m_pauli_unblocked_n;
+    if(table.empty() || !nucleon.Info().IsNucleon()) return 1.0;
+    const double x = nucleon.Momentum().Vec3().Magnitude() / m_pauli_dp;
+    if(x >= static_cast<double>(table.size() - 1)) return 1.0;
+    const auto i = static_cast<size_t>(x);
+    return table[i] + (x - static_cast<double>(i)) * (table[i + 1] - table[i]);
 }
 
 NuclearModel::Currents FortranModel::CalcCurrents(const std::vector<Particle> &had_in,
@@ -53,6 +105,11 @@ NuclearModel::Currents FortranModel::CalcCurrents(const std::vector<Particle> &h
     if(had_in[0].ID() == PID::proton() && is_free_neutron) return {};
 
     NuclearModel::Currents result;
+
+    // Amplitude scales as sqrt of the unblocked probability, so that |J|^2 picks up the factor
+    const double pauli = PauliBlockingFactor(had_out[0]);
+    if(pauli <= 0) return {};
+    const double pauli_amp = std::sqrt(pauli);
 
     // Create momentum variables to pass to fortran
     const size_t nin = had_in.size();
@@ -98,7 +155,7 @@ NuclearModel::Currents FortranModel::CalcCurrents(const std::vector<Particle> &h
         // Convert from array to Current
         for(size_t j = 0; j < NSpins(); ++j) {
             std::vector<std::complex<double>> tmp(4);
-            for(size_t k = 0; k < tmp.size(); ++k) { tmp[k] = cur[j + NSpins() * k]; }
+            for(size_t k = 0; k < tmp.size(); ++k) { tmp[k] = pauli_amp * cur[j + NSpins() * k]; }
             result[ffinfo.first].push_back(tmp);
         }
 

@@ -12,10 +12,12 @@
 #include "yaml-cpp/node/node.h"
 
 #include <complex>
+#include <memory>
 #include <stdexcept>
 
 namespace achilles {
 
+class Nucleus;
 class PID;
 class PSBuilder;
 class Spinor;
@@ -121,6 +123,7 @@ class NuclearModel {
     virtual std::string PSName() const = 0;
     virtual std::string InspireHEP() const = 0;
     virtual NuclearFrame Frame() const { return NuclearFrame::Lab; }
+    virtual void SetNucleus(std::shared_ptr<Nucleus>) {}
     void TransformFrame(Event &, const Process &, bool) const;
     void SetTransform();
 
