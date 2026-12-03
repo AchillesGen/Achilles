@@ -236,9 +236,12 @@ achilles::HelmFormFactor::Construct(achilles::FFType type, const YAML::Node &nod
 }
 
 void achilles::HelmFormFactor::Evaluate(double Q2, FormFactor::Values &result) const {
-    double kappa = sqrt(Q2) / Constant::HBARC;
-    result.Fcoh = 3 * exp(-kappa * kappa * s * s / 2) *
-                  (sin(kappa * r) - kappa * r * cos(kappa * r)) / pow(kappa * r, 3);
+    // avoid small negative numbers from floating-point cancellation
+    double kappa = sqrt(std::max(Q2, 0.0)) / Constant::HBARC;
+    double x = kappa * r;
+    // Taylor expand if x is too small
+    double bracket = x < 1e-4 ? 1.0 / 3.0 - x * x / 30.0 : (sin(x) - x * cos(x)) / (x * x * x);
+    result.Fcoh = 3 * exp(-kappa * kappa * s * s / 2) * bracket;
 }
 
 // Klein-Nystrand (KN) Form Factor 2007.03658 (Eq. 26)
