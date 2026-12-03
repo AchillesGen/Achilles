@@ -6,6 +6,7 @@
 #include <array>
 #include <complex>
 #include <memory>
+#include <vector>
 
 #include "Achilles/Achilles.hh"
 
@@ -438,6 +439,23 @@ class KNFormFactor : public FormFactorImpl, RegistrableFormFactor<KNFormFactor> 
 
   private:
     double r0, ak, RA;
+};
+
+// Fourier-Bessel nuclear charge form factor (de Vries et. al, At. Data Nucl. Data Tables 36 (1987) 495)
+class FourierBesselFormFactor : public FormFactorImpl, RegistrableFormFactor<FourierBesselFormFactor> {
+  public:
+    FourierBesselFormFactor(const YAML::Node &);
+    void Evaluate(double, FormFactor::Values &) const override;
+
+    // Required factory methods
+    static std::unique_ptr<FormFactorImpl> Construct(FFType, const YAML::Node &);
+    static std::string Name() { return "FourierBesselAr40"; }
+    static FFType Type() { return FFType::coherent; }
+
+  private:
+    std::vector<double> coeff;
+    double R{};
+    double norm{};
 };
 
 class LovatoFormFactor : public FormFactorImpl, RegistrableFormFactor<LovatoFormFactor> {

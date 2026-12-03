@@ -244,6 +244,42 @@ void achilles::HelmFormFactor::Evaluate(double Q2, FormFactor::Values &result) c
     result.Fcoh = 3 * exp(-kappa * kappa * s * s / 2) * bracket;
 }
 
+// Fourier-Bessel Form Factor (de Vries et al.)
+namespace {
+double FourierBesselTerm(double q, double radius, int n) {
+    double x = q * radius;
+    double j0 = x < 1e-10 ? 1.0 : sin(x) / x;
+    double sign = n % 2 == 0 ? 1.0 : -1.0;
+    return j0 * radius * radius * radius / (pow(n * M_PI, 2) - x * x) * sign;
+}
+} // namespace
+
+achilles::FourierBesselFormFactor::FourierBesselFormFactor(const YAML::Node &config) {
+    coeff = config["coeff"].as<std::vector<double>>();
+    R = config["R"].as<double>();
+    norm = 0;
+    for(size_t i = 0; i < coeff.size(); ++i) {
+        if(coeff[i] == 0) continue;
+        norm += FourierBesselTerm(0, R, static_cast<int>(i) + 1) * coeff[i];
+    }
+}
+
+std::unique_ptr<achilles::FormFactorImpl>
+achilles::FourierBesselFormFactor::Construct(achilles::FFType type, const YAML::Node &node) {
+    Validate<FourierBesselFormFactor>(type);
+    return std::make_unique<FourierBesselFormFactor>(node);
+}
+
+void achilles::FourierBesselFormFactor::Evaluate(double Q2, FormFactor::Values &result) const {
+    double q = sqrt(std::max(Q2, 0.0)) / Constant::HBARC;
+    double expansion = 0;
+    for(size_t i = 0; i < coeff.size(); ++i) {
+        if(coeff[i] == 0) continue;
+        expansion += FourierBesselTerm(q, R, static_cast<int>(i) + 1) * coeff[i];
+    }
+    result.Fcoh = std::abs(expansion / norm);
+}
+
 // Klein-Nystrand (KN) Form Factor 2007.03658 (Eq. 26)
 achilles::KNFormFactor::KNFormFactor(const YAML::Node &config) {
     r0 = config["r0"].as<double>(); // default = 3.427 fm
