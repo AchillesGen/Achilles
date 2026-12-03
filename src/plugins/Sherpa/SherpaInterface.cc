@@ -125,6 +125,10 @@ bool SherpaInterface::Initialize(YAML::Node &sherpa_settings) {
     p_sherpa = new SHERPA::Sherpa(stream_sherpa_settings);
     spdlog::trace("Initializing the Sherpa run");
     p_sherpa->InitializeTheRun();
+    for(const auto &pid : {1000060120l, 1000180400l}) { // 12C, 40Ar
+        auto it = ATOOLS::s_kftable.find(pid);
+        if(it != ATOOLS::s_kftable.end()) it->second->m_priority = 99;
+    }
     spdlog::trace("Initializing the Sherpa event handler");
     p_sherpa->InitializeTheEventHandler();
     spdlog::info("Sherpa: Initialization finished");
