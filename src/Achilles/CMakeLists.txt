@@ -127,6 +127,7 @@ add_subdirectory(CascadeInteractions)
 
 add_library(AchillesNuclearModels SHARED
     NuclearModel.cc
+    QEFermiGas.cc
     XSecBackend.cc
     Process.cc
 )
