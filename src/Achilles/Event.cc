@@ -87,39 +87,37 @@ Particle& Event::fromCascadeID(int id) {
 }
 
 void Event::setProcessInfo(const ProcessInfo& _info) {
-	if(m_processInfo==_info)
+	// Switching to the same ProcessInfo, or incompatible ProcessInfos
+	if(m_processInfo==_info || !m_processInfo.equalStructureTo(_info))
 		return;
 
-	try {
-		leptonIn().SetPID(_info.m_leptonic.first);
-	} catch(...) {}
-	
-	refParticles parts=hadronsIn();
-	size_t len=std::min(parts.size(),_info.m_hadronic.first.size());
-	for(size_t i=0;i<len;i++) {
-		parts[i].get().SetPID(_info.m_hadronic.first[i]);
-	}
-	
-	parts=leptonsOut();
-	len=std::min(parts.size(),_info.m_leptonic.second.size());
-	for(size_t i=0;i<len;i++) {
-		parts[i].get().SetPID(_info.m_leptonic.second[i]);
-	}
-	
-	parts=hadronsOut();
-	len=std::min(parts.size(),_info.m_hadronic.second.size());
-	for(size_t i=0;i<len;i++) {
-		parts[i].get().SetPID(_info.m_hadronic.second[i]);
-	}
-	
-	parts=spectators();
+	size_t primary=Primary()->Index();
+
+	refParticles parts=particlesIn(primary);
+	size_t len=std::min(parts.size(),_info.m_incoming.size());
+	for(size_t i=0;i<len;i++)
+		parts[i].get().SetPID(_info.m_incoming[i]);
+
+	parts=particlesOut(primary);
+	len=std::min(parts.size(),_info.m_outgoing.size());
+	for(size_t i=0;i<len;i++)
+		parts[i].get().SetPID(_info.m_outgoing[i]);
+
+	static constexpr auto spectator_filter=[](const Particle& part) {
+		return part.Status()==ParticleStatus::spectator;
+	};
+
+	parts=FilterParticles(spectator_filter);
 	len=std::min(parts.size(),_info.m_spectator.size());
-	for(size_t i=0;i<len;i++) {
+	for(size_t i=0;i<len;i++)
 		parts[i].get().SetPID(_info.m_spectator[i]);
+
+	if(_info.m_dis_hadron_in) {
+		particlesIn(
+			uniqueVertex(EventVertex::StatusCode::extract_quark)->Index()
+		)[0].get().SetPID(*_info.m_dis_hadron_in);
 	}
 
-	// Do this last, bc hadronsIn() etc all depend on
-	// m_processInfo having its old value
 	m_processInfo=_info;
 }
 
@@ -128,6 +126,14 @@ void Event::Display() const {
     size_t idx = 0;
     for(const Particle& particle:hist_particles) { spdlog::trace("\t{}: {}", ++idx, particle); }
     spdlog::trace("Weight: {}", Weight());
+}
+
+achilles::FourVector Event::ExtractQ() const {
+	FourVector q = leptonIn().Momentum();
+	for(const Particle& lepOut:hist_particles)
+		if(lepOut.startVertex()==0&&lepOut.Info().IsLepton())
+			q-=lepOut.Momentum();
+    return q;
 }
 
 void Event::Rotate(const std::array<double, 9> &rot_mat) {
@@ -254,101 +260,30 @@ achilles::crefParticles Event::particlesOut(size_t vertex) const {
 	return result;
 }
 
-Particle& Event::leptonIn(size_t vertex) {
-	for(Particle& p:hist_particles) {
-		if(p.endVertex()==vertex&&p.ID()==m_processInfo.m_leptonic.first)
-			return p;
-	}
-	throw std::runtime_error("Event::leptonIn(): No initial lepton was found.");
-}
-achilles::refParticles Event::hadronsIn(size_t vertex) {
-	auto pred=[*this,vertex](const Particle& p) {
-		if(p.endVertex()!=vertex)
-			return false;
-		for(PID pid:m_processInfo.m_hadronic.first)
-			if(p.ID()==pid)
-				return true;
-		return false;
-	};
-	return FilterParticles(pred);
-}
-achilles::refParticles Event::leptonsOut(size_t vertex) {
-	auto pred=[*this,vertex](const Particle& p) {
-		if(p.startVertex()!=vertex)
-			return false;
-		for(PID pid:m_processInfo.m_leptonic.second)
-			if(p.ID()==pid)
-				return true;
-		return false;
-	};
-	return FilterParticles(pred);
-}
-achilles::refParticles Event::hadronsOut(size_t vertex) {
-	auto pred=[*this,vertex](const Particle& p) {
-		if(p.startVertex()!=vertex)
-			return false;
-		for(PID pid:m_processInfo.m_hadronic.second)
-			if(p.ID()==pid)
-				return true;
-		return false;
-	};
-	return FilterParticles(pred);
-}
-achilles::refParticles Event::spectators() {
-	auto pred=[*this](const Particle& p) {
-		return p.Status()==ParticleStatus::spectator;
-	};
-	return FilterParticles(pred);
+achilles::crefParticles Event::spectators() const {
+	crefParticles result;
+	for(const Particle& part:hist_particles)
+		if(part.Status()==ParticleStatus::spectator)
+			result.push_back(std::reference_wrapper<const Particle>(part));
+	return result;
 }
 
-const Particle& Event::leptonIn(size_t vertex) const {
+const Particle& Event::leptonIn() const {
 	for(const Particle& p:hist_particles) {
-		if(p.endVertex()==vertex&&p.ID()==m_processInfo.m_leptonic.first)
+		if(p.endVertex()==0&&p.ID()==m_processInfo.Beam())
 			return p;
 	}
 	throw std::runtime_error("Event::leptonIn(): No initial lepton was found.");
-}
-achilles::crefParticles Event::hadronsIn(size_t vertex) const {
-	auto pred=[*this,vertex](const Particle& p) {
-		if(p.endVertex()!=vertex)
-			return false;
-		for(PID pid:m_processInfo.m_hadronic.first)
-			if(p.ID()==pid)
-				return true;
-		return false;
-	};
-	return FilterParticles(pred);
-}
-achilles::crefParticles Event::leptonsOut(size_t vertex) const {
-	auto pred=[*this,vertex](const Particle& p) {
-		if(p.startVertex()!=vertex)
-			return false;
-		for(PID pid:m_processInfo.m_leptonic.second)
-			if(p.ID()==pid)
-				return true;
-		return false;
-	};
-	return FilterParticles(pred);
-}
-achilles::crefParticles Event::hadronsOut(size_t vertex) const {
-	auto pred=[*this,vertex](const Particle& p) {
-		if(p.startVertex()!=vertex)
-			return false;
-		for(PID pid:m_processInfo.m_hadronic.second)
-			if(p.ID()==pid)
-				return true;
-		return false;
-	};
-	return FilterParticles(pred);
-}
-achilles::crefParticles Event::spectators() const {
-	auto pred=[*this](const Particle& p) {
-		return p.Status()==ParticleStatus::spectator;
-	};
-	return FilterParticles(pred);
 }
 
 achilles::vParticles Event::MakeCopies(const refParticles& refs) {
+	vParticles result;
+	result.reserve(refs.size());
+	for(const Particle& p:refs)
+		result.push_back(p);
+	return result;
+}
+achilles::vParticles Event::MakeCopies(const crefParticles& refs) {
 	vParticles result;
 	result.reserve(refs.size());
 	for(const Particle& p:refs)

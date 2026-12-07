@@ -19,14 +19,14 @@ using achilles::ThreeVector;
 
 CoherentMapper::CoherentMapper(const ProcessInfo &info)
     : HadronicBeamMapper(info) {
-    m_mass = ParticleInfo(info.m_hadronic.first[0]).Mass();
+    m_mass = ParticleInfo(info.m_incoming[1]).Mass();
 }
 
 void CoherentMapper::GeneratePoint(Event& event, const std::vector<double> &) {
 	Particle init_nuc=event.CurrentNucleus()->InitParticle();
     Particle interacted(init_nuc.ID(),{m_mass,0,0,0},{},ParticleStatus::initial_state);
 
-	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target);
+	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target_split);
 	event.addParticle(init_nuc,Particle::OPEN_END,targetVertex);
 	event.addParticle(interacted,targetVertex,event.Primary()->Index());
 
@@ -81,9 +81,9 @@ void QESpectralMapper::GeneratePoint(Event& event,
 	FourVector p_hadron={Constant::mN-energy, mom*sinT*cos(phi), mom*sinT*sin(phi), mom*cosT};
 
 	Particle init_nuc=event.CurrentNucleus()->InitParticle(true);
-	Particle hadron(event.processInfo().m_hadronic.first[0],p_hadron,{},ParticleStatus::initial_state);
+	Particle hadron(event.processInfo().m_incoming[1],p_hadron,{},ParticleStatus::initial_state);
 
-	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target);
+	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target_split);
 	event.addParticle(init_nuc,Particle::OPEN_END,targetVertex);
 	event.addParticle(hadron,targetVertex,event.Primary()->Index());
 
@@ -103,10 +103,10 @@ void QESpectralMapper::GeneratePoint(Event& event,
 
 double QESpectralMapper::GenerateWeight(const Event& event,
                                         std::vector<double> &rans) {
-	crefParticles hadronsIn=event.hadronsIn();
+	crefParticles incoming=event.particlesIn(event.Primary()->Index());
 
-	const FourVector& lepIn=event.leptonIn().Momentum();
-	const FourVector& hadIn=hadronsIn[0].get().Momentum();
+	const FourVector& lepIn=incoming[0].get().Momentum();
+	const FourVector& hadIn=incoming[1].get().Momentum();
 
     double radical = pow(lepIn.E(), 2) + 2 * lepIn.E() * Constant::mN + Constant::mN2 - Smin();
     if(radical < 0) radical = 0;
@@ -206,10 +206,10 @@ void IntfSpectralMapper::GeneratePoint(Event& event,
     FourVector p_spectator={E2, pmom2[0], pmom2[1], pmom2[2]};
 
 	Particle init_nuc=event.CurrentNucleus()->InitParticle(true);
-	Particle hadron(event.processInfo().m_hadronic.first[0],p_hadron,{},ParticleStatus::initial_state);
+	Particle hadron(event.processInfo().m_incoming[1],p_hadron,{},ParticleStatus::initial_state);
 	Particle spectator(event.processInfo().m_spectator[0],p_spectator,{},ParticleStatus::spectator);
 
-	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target);
+	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target_split);
 	event.addParticle(init_nuc,Particle::OPEN_END,targetVertex);
 	event.addParticle(hadron,targetVertex,event.Primary()->Index());
 	event.addParticle(spectator,targetVertex,Particle::OPEN_END);
@@ -231,12 +231,11 @@ void IntfSpectralMapper::GeneratePoint(Event& event,
 
 double IntfSpectralMapper::GenerateWeight(const Event& event,
                                           std::vector<double> &rans) {
-	crefParticles hadronsIn=event.hadronsIn();
-	crefParticles spectators=event.spectators();
+	crefParticles targetOut=event.particlesOut(event.uniqueVertex(EventVertex::StatusCode::target_split)->Index());
 
 	const FourVector& lepIn=event.leptonIn().Momentum();
-	const FourVector& hadIn=hadronsIn[0].get().Momentum();
-	const FourVector& spectator=spectators[0].get().Momentum();
+	const FourVector& hadIn=targetOut[0].get().Momentum();
+	const FourVector& spectator=targetOut[1].get().Momentum();
 
     double pmin = lepIn.E() - sqrt(pow(lepIn.E(), 2) + 2 * lepIn.E() * Constant::mN +
                                       Constant::mN2 - Smin());
@@ -331,24 +330,24 @@ static double xMin=1e-10,xMax=1.0;
 DISSingleNucleonMapper::DISSingleNucleonMapper(const ProcessInfo& info): HadronicBeamMapper(info) {
 	SetMasses(info.Masses());
 	// Hadron is always stationary in this model
-	PID pid=info.m_hadronic.first[0];
-	m_nucleon=Particle(pid,{ParticleInfo(pid).Mass(),0,0,0},{},ParticleStatus::target);
+	ParticleInfo pi(*info.m_dis_hadron_in);
+	m_nucleon=Particle(pi,{pi.Mass(),0,0,0},{},ParticleStatus::target);
 }
 
 void DISSingleNucleonMapper::GeneratePoint(Event& event,const std::vector<double>& rans) {
 	// Generate initial quark state
 	double x=xMin*pow(xMax/xMin,rans[0]);
 	FourVector pQuark=getQuarkMomentum(event.leptonIn().Momentum(),m_nucleon.Momentum(),x);
-	Particle quark(event.processInfo().m_hadronic.first[0],pQuark,{},ParticleStatus::initial_state);
+	Particle quark(event.processInfo().m_incoming[1],pQuark,{},ParticleStatus::initial_state);
 
-	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target);
+	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target_split);
 	event.addParticle(m_nucleon,Particle::OPEN_END,targetVertex);
 	event.addParticle(quark,targetVertex,event.Primary()->Index());
 }
 
 double DISSingleNucleonMapper::GenerateWeight(const Event& event,std::vector<double>& rans) {
-	crefParticles hadronsIn=event.hadronsIn();
-	const FourVector& pQuark=hadronsIn[0].get().Momentum();
+	crefParticles incoming=event.particlesIn(event.Primary()->Index());
+	const FourVector& pQuark=incoming[1].get().Momentum();
 	double x=getX(event.leptonIn().Momentum(),m_nucleon.Momentum(),pQuark);
 	rans[0]=log(x/xMin)/log(xMax/xMin);
 	return 1.0/(pQuark.P2()*(x*log(xMax/xMin)));
@@ -390,24 +389,23 @@ void DISNucleusMapper::GeneratePoint(Event& event,const std::vector<double>& ran
 	FourVector p_quark=getQuarkMomentum(lepIn,p_hadron,x);
 
 	Particle init_nuc=event.CurrentNucleus()->InitParticle();
-	//TODO: Correct Hadron PID
-	Particle hadron(event.processInfo().m_hadronic.first[0],p_hadron,{},ParticleStatus::initial_state);
-	Particle quark(event.processInfo().m_hadronic.first[0],p_quark,{},ParticleStatus::initial_state);
+	Particle hadron(*event.processInfo().m_dis_hadron_in,p_hadron,{},ParticleStatus::initial_state);
+	Particle quark(event.processInfo().m_incoming[1],p_quark,{},ParticleStatus::initial_state);
 
-	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target);
+	size_t targetVertex=event.addVertex(EventVertex::StatusCode::target_split);
 	//TODO: Create New Vertex Code for pulling out a quark
-	size_t quarkVertex=event.addVertex(EventVertex::StatusCode::decay,quark.Position());
+	size_t quarkVertex=event.addVertex(EventVertex::StatusCode::extract_quark,quark.Position());
 	event.addParticle(init_nuc,Particle::OPEN_END,targetVertex);
 	event.addParticle(hadron,targetVertex,quarkVertex);
 	event.addParticle(quark,quarkVertex,event.Primary()->Index());
 }
 
 double DISNucleusMapper::GenerateWeight(const Event& event,std::vector<double>& rans) {
-	crefParticles hadronsIn=event.hadronsIn();
-	crefParticles targetOut=event.particlesOut(event.uniqueVertex(EventVertex::StatusCode::target)->Index());
+	crefParticles incoming=event.particlesIn(event.Primary()->Index());
+	crefParticles targetOut=event.particlesOut(event.uniqueVertex(EventVertex::StatusCode::target_split)->Index());
 
 	const FourVector& lepIn=event.leptonIn().Momentum();
-	const FourVector& quarkIn=hadronsIn[0].get().Momentum();
+	const FourVector& quarkIn=incoming[1].get().Momentum();
 	const FourVector& hadIn=targetOut[0].get().Momentum();
 	double x=getX(lepIn,hadIn,quarkIn);
 

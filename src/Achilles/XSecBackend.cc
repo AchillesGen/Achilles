@@ -28,7 +28,7 @@ using achilles::XSecBuilder;
 
 double XSecBackend::SpinAvg(const ProcessInfo &process_info) const {
     double spin_avg = 1;
-    if(!ParticleInfo(process_info.m_leptonic.first).IsNeutrino()) spin_avg *= 2;
+    if(!ParticleInfo(process_info.Beam()).IsNeutrino()) spin_avg *= 2;
     // TODO: Handle MEC correctly
     if(m_model->NSpins() > 1) spin_avg *= 2;
 
@@ -42,7 +42,7 @@ double XSecBackend::FluxFactor(const FourVector &lep_in, const FourVector &had_i
     //                      -
     //                      event.Momentum()[0].M2()*event.Momentum()[1].M2());
     // TODO: Handle multiple hadron initial states
-    double mass = ParticleInfo(process_info.m_hadronic.first[0]).Mass();
+    double mass = ParticleInfo(process_info.m_incoming[1]).Mass();
     double flux = 2 * lep_in.E() * 2 * sqrt(had_in.P2() + mass * mass);
     static constexpr double to_nb = 1e6;
     return Constant::HBARC2 / flux * to_nb;
@@ -59,16 +59,6 @@ achilles::DefaultBackend::DefaultBackend() {}
 double achilles::DefaultBackend::CrossSection(const Event &event_in, const Process &process) const {
     Event event = event_in;
 
-	const Particle& leptonIn=event.leptonIn();
-	refParticles leptonsOut=event.leptonsOut();
-	refParticles hadronsIn=event.hadronsIn();
-	refParticles hadronsOut=event.hadronsOut();
-	refParticles spectators=event.spectators();
-
-	vParticles hadronsInCopy=Event::MakeCopies(hadronsIn);
-	vParticles hadronsOutCopy=Event::MakeCopies(hadronsOut);
-	vParticles spectatorsCopy=Event::MakeCopies(spectators);
-
 	spdlog::debug("Pre-Transform:");
 	size_t np=0;
     for(const Particle& p:event.Particles()) {
@@ -82,21 +72,36 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
         spdlog::debug(" p{} = ({}, {}, {}, {})", np++,  p.Momentum()[0], p.Momentum()[1], p.Momentum()[2], p.Momentum()[3]);
     }
 
+	const FourVector& p_lepIn=event.leptonIn().Momentum();
+	vParticles leptonsOut,hadronsIn,hadronsOut,spectators;
+	for(const Particle& part:event.Particles()) {
+		if(part.endVertex()==0) {
+			if(!part.ID().IsLepton())
+				hadronsIn.push_back(part);
+		} else if(part.startVertex()==0) {
+			if(part.ID().IsLepton())
+				leptonsOut.push_back(part);
+			else
+				hadronsOut.push_back(part);
+		} else if(part.Status()==ParticleStatus::spectator)
+			spectators.push_back(part);
+	}
+
     const ProcessInfo& process_info = process.Info();
 
-    std::pair<PID, PID> leptons{process_info.m_leptonic.first, process_info.m_leptonic.second[0]};
+    std::pair<PID, PID> leptons{process_info.Beam(), process_info.m_outgoing[0]};
     auto lcurrent_calculator = m_currents.at(leptons);
 
     auto lepton_current =
-        lcurrent_calculator.CalcCurrents(leptonIn.Momentum(), leptonsOut[0].get().Momentum());
+        lcurrent_calculator.CalcCurrents(p_lepIn, leptonsOut[0].Momentum());
 
     // TODO: Handle the case for MEC, RES, and DIS
     NuclearModel::FFInfoMap ff_info;
     for(const auto &boson : lepton_current) {
-        ff_info[boson.first] = form_factors.at({process_info.m_hadronic.first[0], boson.first});
+        ff_info[boson.first] = form_factors.at({process_info.m_incoming[1], boson.first});
     }
-    FourVector q = leptonIn.Momentum() - leptonsOut[0].get().Momentum();
-    auto hadron_current = m_model->CalcCurrents(hadronsInCopy,hadronsOutCopy,spectatorsCopy, q, ff_info);
+    FourVector q = p_lepIn - leptonsOut[0].Momentum();
+    auto hadron_current = m_model->CalcCurrents(hadronsIn,hadronsOut,spectators, q, ff_info);
 
     double amps2 = 0;
 
@@ -113,7 +118,7 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
             }
         }
     } else {
-        auto hadron_current2 = m_model->CalcCurrents(hadronsInCopy,hadronsOutCopy,spectatorsCopy, q, ff_info);
+        auto hadron_current2 = m_model->CalcCurrents(hadronsIn,hadronsOut,spectators, q, ff_info);
         for(const auto &lcurrent : lepton_current) {
             auto boson = lcurrent.first;
             if(hadron_current.find(boson) == hadron_current.end() ||
@@ -136,10 +141,10 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
 
     if(std::isnan(amps2)) amps2 = 0;
 
-    auto flux = FluxFactor(leptonIn.Momentum(),hadronsIn[0].get().Momentum(), process_info);
+    double flux = FluxFactor(p_lepIn,hadronsIn[0].Momentum(), process_info);
     size_t nprotons = event.CurrentNucleus()->NProtons();
     size_t nneutrons = event.CurrentNucleus()->NNeutrons();
-    auto initial_wgt = InitialStateFactor(nprotons, nneutrons,hadronsInCopy,spectatorsCopy);
+    double initial_wgt = InitialStateFactor(nprotons, nneutrons,hadronsIn,spectators);
     spdlog::debug("flux = {}, initial_wgt = {}, amps2 = {}", flux, initial_wgt,
                   amps2 * SpinAvg(process_info));
     double xsec = amps2 * flux * initial_wgt * SpinAvg(process_info) * event.Weight();
@@ -154,11 +159,8 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
 void achilles::DefaultBackend::AddProcess(Process &process) {
     const auto &process_info = process.Info();
     spdlog::debug("Adding process: {}", process.Info());
-    if(process_info.m_leptonic.second.size() != 1)
-        throw std::runtime_error("Achilles::DefaultBackend: Can only handle "
-                                 "single lepton final states");
 
-    std::pair<PID, PID> leptons{process_info.m_leptonic.first, process_info.m_leptonic.second[0]};
+    std::pair<PID, PID> leptons{process_info.Beam(), process_info.m_outgoing[0]};
     if(m_currents.find(leptons) != m_currents.end()) {
         spdlog::debug("Achilles::DefaultBackend: Leptonic current for {} -> {} "
                       "already created",

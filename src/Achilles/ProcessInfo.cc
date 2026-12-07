@@ -4,23 +4,18 @@
 #include "Achilles/ProcessInfo.hh"
 
 size_t achilles::ProcessInfo::FinalStateMultiplicity() const {
-    return m_leptonic.second.size() + m_hadronic.second.size();
+    return m_outgoing.size();
 }
 
 size_t achilles::ProcessInfo::Multiplicity() const {
-    return 1 + m_hadronic.first.size() + FinalStateMultiplicity();
+    return m_incoming.size() + FinalStateMultiplicity();
 }
 
 std::vector<double> achilles::ProcessInfo::Masses() const {
     std::vector<double> masses;
 
     // Get Leptonic current masses
-    for(const auto &part : m_leptonic.second) {
-        masses.push_back(pow(ParticleInfo(part).Mass(), 2));
-    }
-
-    // Get Hadronic current masses
-    for(const auto &part : m_hadronic.second) {
+    for(const PID& part : m_outgoing) {
         masses.push_back(pow(ParticleInfo(part).Mass(), 2));
     }
 
@@ -30,56 +25,54 @@ std::vector<double> achilles::ProcessInfo::Masses() const {
 std::vector<long> achilles::ProcessInfo::Ids() const {
     std::vector<long> ids;
 
-    // Get inital lepton id
-    ids.push_back(m_leptonic.first.AsInt());
+    for(const PID& part : m_incoming) ids.push_back(part.AsInt());
 
-    // Get initial hadronic ids
-    for(const auto &part : m_hadronic.first) ids.push_back(part.AsInt());
+    for(const PID& part : m_outgoing) ids.push_back(part.AsInt());
 
-    // Get remaining leptonic ids
-    for(const auto &part : m_leptonic.second) ids.push_back(part.AsInt());
-
-    // Get remaining hadronic ids
-    for(const auto &part : m_hadronic.second) ids.push_back(part.AsInt());
-
-    // Get spectator ids
-    for(const auto &part : m_spectator) ids.push_back(part.AsInt());
+    for(const PID& part : m_spectator) ids.push_back(part.AsInt());
 
     return ids;
 }
 
-int achilles::ProcessInfo::LeptonicCharge() const {
-    int charge = -ParticleInfo(m_leptonic.first).IntCharge();
-    for(const auto &part : m_leptonic.second) { charge += ParticleInfo(part).IntCharge(); }
+int achilles::ProcessInfo::TransferredCharge() const {
+    int charge = -ParticleInfo(Beam()).IntCharge();
+    for(const PID& part : m_outgoing) {
+		if(part.IsLepton())
+			charge += ParticleInfo(part).IntCharge();
+	}
     return charge / 3;
 }
 
 bool achilles::ProcessInfo::SaveState(std::ostream &os) const {
-    os << m_leptonic.first << " " << m_leptonic.second.size() << " ";
-    for(const auto &part : m_leptonic.second) os << part << " ";
-    os << m_hadronic.first.size() << " ";
-    for(const auto &part : m_hadronic.first) os << part << " ";
-    os << m_hadronic.second.size() << " ";
-    for(const auto &part : m_hadronic.second) os << part << " ";
+	os << m_incoming.size() << " ";
+    for(const PID& part : m_incoming) os << part << " ";
+	os << m_outgoing.size() << " ";
+    for(const PID& part : m_outgoing) os << part << " ";
     os << m_spectator.size() << " ";
-    for(const auto &part : m_spectator) os << part << " ";
+    for(const PID& part : m_spectator) os << part << " ";
+	os << m_dis_hadron_in.has_value() << " ";
+	if(m_dis_hadron_in)
+		os << *m_dis_hadron_in << " ";
     return true;
 }
 
 bool achilles::ProcessInfo::LoadState(std::istream &is) {
-    is >> m_leptonic.first;
     size_t size;
     is >> size;
-    m_leptonic.second.resize(size);
-    for(auto &part : m_leptonic.second) is >> part;
+    m_incoming.resize(size);
+    for(PID& part : m_incoming) is >> part;
     is >> size;
-    m_hadronic.first.resize(size);
-    for(auto &part : m_hadronic.first) is >> part;
-    is >> size;
-    m_hadronic.second.resize(size);
-    for(auto &part : m_hadronic.second) is >> part;
+    m_outgoing.resize(size);
+    for(PID& part : m_outgoing) is >> part;
     is >> size;
     m_spectator.resize(size);
-    for(auto &part : m_spectator) is >> part;
+    for(PID& part : m_spectator) is >> part;
+	bool hasDISHadron;
+	is >> hasDISHadron;
+	if(hasDISHadron) {
+		PID disHadron;
+		is >> disHadron;
+		m_dis_hadron_in=disHadron;
+	}
     return true;
 }

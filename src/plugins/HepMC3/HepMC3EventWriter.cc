@@ -71,7 +71,7 @@ struct HepMC3Visitor : achilles::HistoryVisitor {
             }
             if(node->Status() == achilles::EventVertex::StatusCode::beam) {
                 beamparticles[0] = particle;
-            } else if(node->Status() == achilles::EventVertex::StatusCode::target) {
+            } else if(node->Status() == achilles::EventVertex::StatusCode::target_split) {
                 beamparticles[1] = particle;
             }
             vertex->add_particle_in(particle);

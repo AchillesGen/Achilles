@@ -19,10 +19,10 @@ using achilles::ThreeBodyMapper;
 using achilles::TwoBodyMapper;
 
 void TwoBodyMapper::GeneratePoint(Event& event, const std::vector<double> &rans) {
-	refParticles hadronsIn=event.hadronsIn();
+	refParticles incoming=event.particlesIn(event.Primary()->Index());
 
-	const Particle& lepIn=event.leptonIn();
-	const Particle& hadIn=hadronsIn[0].get();
+	const Particle& lepIn=incoming[0].get();
+	const Particle& hadIn=incoming[1].get();
 
 	const FourVector& p_lepIn=lepIn.Momentum();
 
@@ -49,10 +49,10 @@ void TwoBodyMapper::GeneratePoint(Event& event, const std::vector<double> &rans)
 	p_lepOut=p_lepOut.Boost(boostVec);
 	p_hadOut=p_hadOut.Boost(boostVec);
 
-	Particle lepOut(event.processInfo().m_leptonic.second[0],p_lepOut,lepIn.Position(),ParticleStatus::final_state);
+	Particle lepOut(event.processInfo().m_outgoing[0],p_lepOut,lepIn.Position(),ParticleStatus::final_state);
 	// Final-state hadrons at this stage should receive the "propagating" status.
 	// The switch to "final_state" happens after the cascade.
-	Particle hadOut(event.processInfo().m_hadronic.second[0],p_hadOut,hadIn.Position(),ParticleStatus::propagating);
+	Particle hadOut(event.processInfo().m_outgoing[1],p_hadOut,hadIn.Position(),ParticleStatus::propagating);
 
 	size_t primary=event.Primary()->Index();
 	event.addParticle(lepOut,primary,Particle::OPEN_END);
@@ -67,12 +67,12 @@ void TwoBodyMapper::GeneratePoint(Event& event, const std::vector<double> &rans)
 }
 
 double TwoBodyMapper::GenerateWeight(const Event& event, std::vector<double> &rans) {
-	crefParticles hadronsIn=event.hadronsIn();
-	crefParticles leptonsOut=event.leptonsOut();
+	crefParticles incoming=event.particlesIn(event.Primary()->Index());
+	crefParticles outgoing=event.particlesOut(event.Primary()->Index());
 
-	const FourVector& p_lepIn=event.leptonIn().Momentum();
-	const FourVector& p_hadIn=hadronsIn[0].get().Momentum();
-	const FourVector& p_lepOut=leptonsOut[0].get().Momentum();
+	const FourVector& p_lepIn=incoming[0].get().Momentum();
+	const FourVector& p_hadIn=incoming[1].get().Momentum();
+	const FourVector& p_lepOut=outgoing[0].get().Momentum();
 
 	FourVector com=p_lepIn+p_hadIn;
 	ThreeVector boostVec = com.BoostVector();
@@ -100,10 +100,10 @@ double TwoBodyMapper::GenerateWeight(const Event& event, std::vector<double> &ra
 }
 
 void ThreeBodyMapper::GeneratePoint(Event& event, const std::vector<double> &rans) {
-	refParticles hadronsIn=event.hadronsIn();
+	refParticles incoming=event.particlesIn(event.Primary()->Index());
 
-	const Particle& lepIn=event.leptonIn();
-	const Particle& hadIn=hadronsIn[0].get();
+	const Particle& lepIn=incoming[0].get();
+	const Particle& hadIn=incoming[1].get();
 
 	const FourVector& p_lepIn=lepIn.Momentum();
 	const FourVector& p_hadIn=hadIn.Momentum();
@@ -132,9 +132,9 @@ void ThreeBodyMapper::GeneratePoint(Event& event, const std::vector<double> &ran
                     rans[1], rans[2]);
     Isotropic2Momenta(p23, s2, s3, p_lepOut, p_hadOut0, rans[3], rans[4], m_ctmin, m_ctmax);
 
-	Particle lepOut(event.processInfo().m_leptonic.second[0],p_lepOut,lepIn.Position(),ParticleStatus::final_state);
-	Particle hadOut0(event.processInfo().m_hadronic.second[0],p_hadOut0,hadIn.Position(),ParticleStatus::propagating);
-	Particle hadOut1(event.processInfo().m_hadronic.second[1],p_hadOut1,hadIn.Position(),ParticleStatus::propagating);
+	Particle lepOut(event.processInfo().m_outgoing[0],p_lepOut,lepIn.Position(),ParticleStatus::final_state);
+	Particle hadOut0(event.processInfo().m_outgoing[1],p_hadOut0,hadIn.Position(),ParticleStatus::propagating);
+	Particle hadOut1(event.processInfo().m_outgoing[2],p_hadOut1,hadIn.Position(),ParticleStatus::propagating);
 
 	size_t primary=event.Primary()->Index();
 	event.addParticle(lepOut,primary,Particle::OPEN_END);
@@ -151,15 +151,14 @@ void ThreeBodyMapper::GeneratePoint(Event& event, const std::vector<double> &ran
 }
 
 double ThreeBodyMapper::GenerateWeight(const Event& event, std::vector<double> &rans) {
-	crefParticles hadronsIn=event.hadronsIn();
-	crefParticles leptonsOut=event.leptonsOut();
-	crefParticles hadronsOut=event.hadronsOut();
+	crefParticles incoming=event.particlesIn(event.Primary()->Index());
+	crefParticles outgoing=event.particlesOut(event.Primary()->Index());
 
-	const FourVector& p_lepIn=event.leptonIn().Momentum();
-	const FourVector& p_hadIn=hadronsIn[0].get().Momentum();
-	const FourVector& p_lepOut=leptonsOut[0].get().Momentum();
-	const FourVector& p_hadOut0=hadronsOut[0].get().Momentum();
-	const FourVector& p_hadOut1=hadronsOut[1].get().Momentum();
+	const FourVector& p_lepIn=incoming[0].get().Momentum();
+	const FourVector& p_hadIn=incoming[1].get().Momentum();
+	const FourVector& p_lepOut=outgoing[0].get().Momentum();
+	const FourVector& p_hadOut0=outgoing[1].get().Momentum();
+	const FourVector& p_hadOut1=outgoing[2].get().Momentum();
 
 	// The momentum are given in the following order:
 	// 1. Momentum of the initial hadron

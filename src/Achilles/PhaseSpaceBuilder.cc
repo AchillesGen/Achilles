@@ -14,10 +14,7 @@
 using achilles::PSBuilder;
 
 PSBuilder::PSBuilder(const ProcessInfo &info) : m_info(info) {
-    m_nlep = 1 + m_info.m_leptonic.second.size();
-    m_nhad = m_info.m_hadronic.first.size() + m_info.m_hadronic.second.size();
-    m_nspec = m_info.m_spectator.size();
-    phase_space = std::make_unique<PSMapper>(m_nlep, m_nhad, m_nspec);
+    phase_space = std::make_unique<PSMapper>();
 }
 
 PSBuilder &PSBuilder::Beam(std::shared_ptr<achilles::Beam> beam) {

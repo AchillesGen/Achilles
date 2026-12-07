@@ -30,7 +30,7 @@ TEST_CASE("Passes Validator", "[NuHepMC]") {
 
     achilles::EventHistory history;
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
-                      {target}, {nuc_in, remnant}, achilles::EventHistoryNode::StatusCode::target);
+                      {target}, {nuc_in, remnant}, achilles::EventVertex::StatusCode::target_split);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
                       {beam_part}, {neutrino}, achilles::EventVertex::StatusCode::beam);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},

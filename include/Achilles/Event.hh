@@ -79,6 +79,7 @@ class Event {
 
     int &ProcessId() { return m_process_id; }
     const int &ProcessId() const { return m_process_id; }
+    FourVector ExtractQ() const;
 
 	/// Adds a new vertex to the history with the specified Status and Position.
 	/// Returns the new index of the created vertex
@@ -114,20 +115,11 @@ class Event {
 	crefParticles particlesIn(size_t) const;
 	crefParticles particlesOut(size_t) const;
 
-	/// When the size_t argument is 0,
-	/// these methods correspond to the ProcessInfo
-	Particle& leptonIn(size_t=0);
-	refParticles hadronsIn(size_t=0);
-	refParticles leptonsOut(size_t=0);
-	refParticles hadronsOut(size_t=0);
-	refParticles spectators();
-	const Particle& leptonIn(size_t=0) const;
-	crefParticles hadronsIn(size_t=0) const;
-	crefParticles leptonsOut(size_t=0) const;
-	crefParticles hadronsOut(size_t=0) const;
+	const Particle& leptonIn() const;
 	crefParticles spectators() const;
 
 	static vParticles MakeCopies(const refParticles&);
+	static vParticles MakeCopies(const crefParticles&);
 
 	// Traversal
 	void WalkHistory(HistoryVisitor&);

@@ -10,7 +10,7 @@ using achilles::BeamMapper;
 
 void BeamMapper::GeneratePoint(Event& event, const std::vector<double> &rans) {
     // TODO: Should Masses().back() be the mass of the final state hadronic system or the initial?
-	const PID& pid=event.processInfo().m_leptonic.first;
+	const PID& pid=event.processInfo().Beam();
     FourVector p_init_lep=m_beam->Flux(*m_beam->BeamIDs().begin(), rans, (Smin() - Masses()[1]) / (2 * sqrt(Masses()[1])));
 
 	Particle init_lep(pid,p_init_lep,{},ParticleStatus::initial_state);

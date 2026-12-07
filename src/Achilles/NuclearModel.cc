@@ -165,9 +165,9 @@ void NuclearModel::TransformFrame(Event &event, const Process &process, bool for
     transform(event, process, forward);
 }
 
-void NuclearModel::TransformQZ(Event &event, const Process &process, bool forward) {
+void NuclearModel::TransformQZ(Event &event, const Process &, bool forward) {
     if(forward) {
-        FourVector q = process.ExtractQ(event);
+        FourVector q = event.ExtractQ();
         rotation = q.AlignZ();
         for(Particle& p:event.Particles()) { p.Rotate(rotation); }
     } else {
@@ -236,7 +236,7 @@ NuclearModel::ModelMap achilles::LoadModels(const Settings &settings) {
 // TODO: Rewrite to match process grouping
 void NuclearModel::AllowedStates(ProcessInfo &info) const {
     // Check for charge conservation: the hadronic system can change charge by at most one
-    const auto charge = info.LeptonicCharge();
+    const int charge = info.TransferredCharge();
     spdlog::debug("Charge = {}", charge);
     const auto check_charge = [&]() {
         if(std::abs(charge) > 1)
@@ -253,33 +253,47 @@ void NuclearModel::AllowedStates(ProcessInfo &info) const {
 
     case NuclearMode::Quasielastic:
         check_charge();
-        info.m_hadronic = {{PID::nucleon()}, {PID::nucleon()}};
+        info.m_incoming.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::nucleon());
         return;
 
     case NuclearMode::Resonance:
         check_charge();
-        info.m_hadronic = {{PID::nucleon()}, {PID::nucleon(), PID::pion()}};
+        info.m_incoming.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::pion());
         return;
 
     case NuclearMode::MesonExchangeCurrent:
         check_charge();
-        info.m_hadronic = {{PID::nucleon(), PID::nucleon()}, {PID::nucleon(), PID::nucleon()}};
+        info.m_incoming.push_back(PID::nucleon());
+        info.m_incoming.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::nucleon());
         return;
 
     case NuclearMode::Interference_QE_MEC:
         check_charge();
-        info.m_hadronic = {{PID::nucleon()}, {PID::nucleon()}};
+        info.m_incoming.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::nucleon());
         info.m_spectator = {PID::nucleon()};
         return;
 
     case NuclearMode::Hyperon:
         check_charge();
-        info.m_hadronic = {{PID::nucleon()}, {PID::hyperon()}};
+        info.m_incoming.push_back(PID::nucleon());
+        info.m_outgoing.push_back(PID::hyperon());
         return;
+
+    case NuclearMode::DeepInelastic:
+		check_charge();
+		info.m_incoming.push_back(PID::quark());
+		info.m_outgoing.push_back(PID::quark());
+		info.m_dis_hadron_in = PID::nucleon();
+		break;
 
     // TODO: Implement remaining cases
     case NuclearMode::ShallowInelastic:
-    case NuclearMode::DeepInelastic:
         throw std::runtime_error(fmt::format(
             "NuclearModel: Allowed states for {} not implemented yet", ToString(Mode())));
     }
@@ -385,12 +399,13 @@ achilles::NuclearModel::Currents Coherent::CalcCurrents(const std::vector<Partic
 
 void Coherent::AllowedStates(ProcessInfo &info) const {
     // Check for charge conservation
-    const auto charge = info.LeptonicCharge();
+    const int charge = info.TransferredCharge();
     spdlog::debug("Charge = {}", charge);
     if(charge != 0)
         throw std::runtime_error(
             fmt::format("Coherent: Requires charge 0, but found charge {}", charge));
-    info.m_hadronic = {{nucleus_pid}, {nucleus_pid}};
+    info.m_incoming.push_back(nucleus_pid);
+    info.m_outgoing.push_back(nucleus_pid);
 }
 
 std::unique_ptr<NuclearModel> Coherent::Construct(const YAML::Node &config) {

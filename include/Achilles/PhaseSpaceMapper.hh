@@ -24,12 +24,9 @@ class PSMapper : public Mapper<Event> {
     void SetHadronBeam(Mapper_sptr<Event> _hbeam) { hbeam = _hbeam; }
     void SetFinalState(Mapper_ptr<Event> _finalstate) { finalstate = std::move(_finalstate); }
 
-    PSMapper(size_t _nleptons, size_t _nhadrons, size_t _nspectators)
-        : nleptons{std::move(_nleptons)}, nhadrons{std::move(_nhadrons)},
-          nspectators{_nspectators} {}
+    PSMapper() = default;
 
   private:
-    size_t nleptons, nhadrons, nspectators;
     Mapper_sptr<Event> lbeam{}, hbeam{};
     Mapper_ptr<Event> finalstate{};
 };

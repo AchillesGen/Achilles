@@ -977,12 +977,12 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
 	remNew_sub.reserve(m_remnant->SubParts().size()-consumed.size());
 
 	// Interaction for separating all consumed nucleons from the remnant
-	size_t vertex_split_rem=event.addVertex(EventVertex::StatusCode::split,m_remnant->Position());
+	size_t vertex_split_rem=event.addVertex(EventVertex::StatusCode::cascade_split,m_remnant->Position());
 
 	// The actual hit is now treated as a separate interaction -Hayden
     // TODO: What do we use for the position? (How about average positions?)
     ThreeVector average_position = (particle1.Position() + particle2->Position()) / 2.0;
-	size_t vertex_hit=event.addVertex(EventVertex::StatusCode::cascade,average_position);
+	size_t vertex_hit=event.addVertex(EventVertex::StatusCode::cascade_hit,average_position);
     particle1.Status() = ParticleStatus::cascade;
     particle1.endVertex() = vertex_hit;
 

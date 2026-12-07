@@ -48,7 +48,7 @@ class PID {
     constexpr bool operator<(const PID &other) const { return id < other.id; }
     constexpr bool operator>(const PID &other) const { return id > other.id; }
     constexpr PID operator-() const { return PID{-id}; }
-    PID Abs() const { return std::abs(id); }
+    constexpr PID Abs() const { return PID{Abs_()}; }
     constexpr operator long int() const { return id; }
     constexpr operator int() const { return static_cast<int>(id); }
 
@@ -81,7 +81,6 @@ class PID {
     static constexpr PID eta() { return PID{221}; }
     static constexpr PID kaon0() { return PID{311}; }
     static constexpr PID kaonp() { return PID{321}; }
-    static constexpr PID Kaonm() { return PID{-321}; }
     // Baryons
     static constexpr PID proton() { return PID{2212}; }
     static constexpr PID neutron() { return PID{2112}; }
@@ -122,7 +121,22 @@ class PID {
     constexpr int NuclearZ() const { return static_cast<int>((Abs_() / 10000) % 1000); }
     constexpr int NuclearA() const { return static_cast<int>((Abs_() / 10) % 1000); }
     constexpr int NuclearI() const { return static_cast<int>(Abs_() % 10); }
-	constexpr bool IsNucleus() const { return Abs_()>1000000000; }
+
+    constexpr bool IsQuark() const noexcept { return Abs_() < 9; }
+    constexpr bool IsLepton() const noexcept { return Abs_() > 10 && Abs_() < 19; }
+    constexpr bool IsNeutrino() const noexcept { return IsLepton() && Abs_() % 2 == 0; }
+	constexpr bool IsPion() const noexcept { return *this == PID::pion0() || Abs() == PID::pionp(); }
+	constexpr bool IsBaryon() const noexcept { return Abs_() % 10000 >= 1000; }
+	constexpr bool IsNucleon() const noexcept { return Abs() == PID::proton() || Abs() == PID::neutron(); }
+	constexpr bool IsDelta() const noexcept {
+		return Abs() == PID::deltapp() || Abs() == PID::deltap()
+			|| Abs() == PID::delta0() || Abs() == PID::deltam();
+	}
+	constexpr bool IsNucleus() const noexcept { return Abs_() > 1000000000; }
+
+	constexpr bool IsBHadron() const noexcept { return IsHadronWithQuark(PID::bottom()); }
+	constexpr bool IsCHadron() const noexcept { return IsHadronWithQuark(PID::charm()); }
+	constexpr bool IsSHadron() const noexcept { return IsHadronWithQuark(PID::strange()); }
 
     // Stream Operator
     template <typename OStream> friend OStream &operator<<(OStream &os, const PID &pid) {
@@ -139,12 +153,24 @@ class PID {
     bool valid_nucleus() const;
 
   private:
+    long int id;
+
     // Ensure id matches the numbering scheme defined at:
     // http://pdg.lbl.gov/2019/reviews/rpp2019-rev-monte-carlo-numbering.pdf
     // TODO: Implement this function, may not be explicitly needed though
     // bool valid(const long int&);
-    constexpr long int Abs_() const { return id < 0 ? -id : id; }
-    long int id;
+    constexpr long int Abs_() const noexcept { return id < 0 ? -id : id; }
+	constexpr bool IsHadronWithQuark(const PID& quark) const noexcept {
+		return IsHadronWithQuark(Abs_(),quark.Abs_());
+	}
+	static constexpr bool IsHadronWithQuark(long int abs_id, long int quark) noexcept {
+	    if(abs_id < 100) return false;
+	    if(abs_id - 100 * abs_id / 100 < 10) return false;
+	    if((abs_id - 100 * abs_id / 100) / 10 == quark) return true;
+	    if((abs_id - 1000 * abs_id / 1000) / 100 == quark) return true;
+	    if((abs_id - 10000 * abs_id / 10000) / 1000 == quark) return true;
+	    return false;
+	}
 };
 
 class ParticleInfo;
@@ -246,15 +272,15 @@ class ParticleInfo {
     int IntID() const noexcept {
         return anti ? -static_cast<int>(info->id) : static_cast<int>(info->id);
     }
-    bool IsNucleon() const noexcept;
-    bool IsDelta() const noexcept;
-    bool IsPion() const noexcept;
+    bool IsNucleon() const noexcept { return info->id.IsNucleon(); }
+    bool IsDelta() const noexcept { return info->id.IsDelta(); }
+    bool IsPion() const noexcept { return info->id.IsPion(); }
     bool IsResonance() const noexcept { return IsHadron() && !IsStable(); }
-    bool IsBaryon() const noexcept;
+    bool IsBaryon() const noexcept { return info->id.IsBaryon(); }
     bool IsHadron() const noexcept { return info->hadron; }
-    bool IsBHadron() const noexcept;
-    bool IsCHadron() const noexcept;
-    bool IsSHadron() const noexcept;
+    bool IsBHadron() const noexcept { return info->id.IsBHadron(); }
+    bool IsCHadron() const noexcept { return info->id.IsCHadron(); }
+    bool IsSHadron() const noexcept { return info->id.IsSHadron(); }
     bool IsAnti() const noexcept { return anti; }
     bool IsFermion() const noexcept { return IntSpin() % 2 == 1; }
     bool IsBoson() const noexcept { return IntSpin() % 2 == 0; }
@@ -262,21 +288,22 @@ class ParticleInfo {
     bool IsVector() const noexcept { return IntSpin() == 2; }
     bool IsTensor() const noexcept { return IntSpin() == 4; }
     bool IsPhoton() const noexcept { return info->id == PID::photon(); }
-    bool IsLepton() const noexcept { return std::abs(IntID()) > 10 && std::abs(IntID()) < 19; }
-    bool IsQuark() const noexcept { return IntID() < 10; }
+    bool IsLepton() const noexcept { return info->id.IsLepton(); }
+    bool IsQuark() const noexcept { return info->id.IsQuark(); }
     bool IsGluon() const noexcept { return info->id == PID::gluon(); }
-    bool IsNeutrino() const noexcept {
-        return std::abs(IntID()) == 12 || std::abs(IntID()) == 14 || std::abs(IntID()) == 16;
-    }
-    bool IsNucleus() const noexcept { return std::abs(IntID()) > 1000000000; }
+    bool IsNeutrino() const noexcept { return info->id.IsNeutrino(); }
+    bool IsNucleus() const noexcept { return info->id.IsNucleus(); }
 
+	/// Returns 3 times the particle's elementary charge,
+	/// so all quark charges are integers
     int IntCharge() const noexcept {
         int charge(info->icharge);
         return anti ? -charge : charge;
     }
-    double Charge() const noexcept { return static_cast<double>(IntCharge()) / 3; }
+    double Charge() const noexcept { return static_cast<double>(IntCharge()) / 3.0; }
+	/// Returns 2 times the particle's spin, so fermion spins are integers
     int IntSpin() const noexcept { return info->spin; }
-    double Spin() const noexcept { return static_cast<double>(info->spin) / 2; }
+    double Spin() const noexcept { return static_cast<double>(info->spin) / 2.0; }
     bool SelfAnti() const noexcept { return info->majorana != 0; }
     bool Majorana() const noexcept { return info->majorana == 1; }
     int Stable() const noexcept { return info->stable; }

@@ -54,7 +54,6 @@ class Process {
     }
     MOCK double Unweight(double weight) { return m_unweighter->AcceptEvent(weight); }
     double MaxWeight() { return m_unweighter->MaxValue(); }
-    FourVector ExtractQ(const Event &) const;
     double UnweightEff() const { return std::abs(m_xsec.Mean()) / m_unweighter->MaxValue(); }
     bool operator==(const Process &other) const { return m_info == other.m_info; }
 

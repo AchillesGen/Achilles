@@ -36,13 +36,11 @@ using achilles::ParticleStatus;
 namespace achilles {
 namespace {
 
-using PIDs = std::vector<PID>;
-
 // options[i] = the concrete PIDs allowed in slot i
-std::vector<PIDs> CartesianProduct(const std::vector<PIDs> &options) {
-    std::vector<PIDs> result{{}}; // one empty tuple
+std::vector<vPIDs> CartesianProduct(const std::vector<vPIDs> &options) {
+    std::vector<vPIDs> result{{}}; // one empty tuple
     for(const auto &opts : options) {
-        std::vector<PIDs> next;
+        std::vector<vPIDs> next;
         next.reserve(result.size() * opts.size());
         for(const auto &partial : result)
             for(const auto &pid : opts) {
@@ -55,30 +53,30 @@ std::vector<PIDs> CartesianProduct(const std::vector<PIDs> &options) {
     return result;
 }
 
-PIDs Options(PID pid) {
+vPIDs Options(PID pid) {
     ParticleInfo info(pid);
     if(!info.IsGroup()) return {pid};
-    PIDs out;
+    vPIDs out;
     // IntID keeps the anti-particle sign; ID() would turn pi- into pi+
     for(const auto &m : info.Decompose()) out.push_back(PID{m.IntID()});
     return out;
 }
 
-std::vector<PIDs> ExpandSlots(const PIDs &slots) {
-    std::vector<PIDs> options;
+std::vector<vPIDs> ExpandSlots(const vPIDs &slots) {
+    std::vector<vPIDs> options;
     for(auto pid : slots) options.push_back(Options(pid));
     return CartesianProduct(options);
 }
 
-std::vector<std::pair<PIDs, PIDs>> ExpandHadronic(const PIDs &in, const PIDs &out) {
-    std::vector<PIDs> options;
+std::vector<std::pair<vPIDs, vPIDs>> ExpandHadronic(const vPIDs &in, const vPIDs &out) {
+    std::vector<vPIDs> options;
     for(auto pid : in) options.push_back(Options(pid));
     for(auto pid : out) options.push_back(Options(pid));
 
-    std::vector<std::pair<PIDs, PIDs>> expanded;
+    std::vector<std::pair<vPIDs, vPIDs>> expanded;
     for(const auto &combo : CartesianProduct(options)) {
         auto split = combo.begin() + static_cast<std::ptrdiff_t>(in.size());
-        expanded.emplace_back(PIDs(combo.begin(), split), PIDs(split, combo.end()));
+        expanded.emplace_back(vPIDs(combo.begin(), split), vPIDs(split, combo.end()));
     }
     return expanded;
 }
@@ -86,28 +84,43 @@ std::vector<std::pair<PIDs, PIDs>> ExpandHadronic(const PIDs &in, const PIDs &ou
 // Hadronic charge change in thirds: sum(final) - sum(initial)
 int HadronicCharge3(const ProcessInfo &process) {
     int charge = 0;
-    for(const auto &pid : process.m_hadronic.first) charge -= ParticleInfo(pid).IntCharge();
-    for(const auto &pid : process.m_hadronic.second) charge += ParticleInfo(pid).IntCharge();
+    for(const PID& pid : process.m_incoming) if(!pid.IsLepton()) charge -= ParticleInfo(pid).IntCharge();
+    for(const PID& pid : process.m_outgoing) if(!pid.IsLepton()) charge += ParticleInfo(pid).IntCharge();
     return charge;
 }
 
 // Total charge change must vanish: ΔQ_lep + ΔQ_had = 0
 bool ConservesCharge(const ProcessInfo &process) {
-    return 3 * process.LeptonicCharge() + HadronicCharge3(process) == 0;
+    return 3 * process.TransferredCharge() + HadronicCharge3(process) == 0;
 }
 
 std::vector<ProcessInfo> ExpandProcessInfo(const ProcessInfo &process) {
+	ProcessInfo lep_template;
+	vPIDs in,out;
+	for(const PID& pid:process.m_incoming) {
+		if(pid.IsLepton())
+			lep_template.m_incoming.push_back(pid);
+		else
+			in.push_back(pid);
+	}
+	for(const PID& pid:process.m_outgoing) {
+		if(pid.IsLepton())
+			lep_template.m_outgoing.push_back(pid);
+		else
+			out.push_back(pid);
+	}
+
     std::vector<ProcessInfo> result;
-    const auto &[in, out] = process.m_hadronic;
     const auto spectators = ExpandSlots(process.m_spectator);
 
     for(auto &[new_in, new_out] : ExpandHadronic(in, out)) {
-        ProcessInfo copy = process;
-        copy.m_hadronic = {new_in, new_out};
+        ProcessInfo copy = lep_template;
+		copy.m_incoming.insert(copy.m_incoming.end(),new_in.begin(),new_in.end());
+		copy.m_outgoing.insert(copy.m_outgoing.end(),new_out.begin(),new_out.end());
         // TODO: Add MinimalFlips filter; MEC currently includes np->pn / pn->np for ΔQ = 0
         if(!ConservesCharge(copy)) continue;
         // Spectators do not change charge, so every combination is kept
-        for(const auto &spectator : spectators) {
+        for(const vPIDs& spectator : spectators) {
             copy.m_spectator = spectator;
             result.push_back(copy);
         }
@@ -118,44 +131,37 @@ std::vector<ProcessInfo> ExpandProcessInfo(const ProcessInfo &process) {
 } // namespace
 } // namespace achilles
 
-achilles::FourVector Process::ExtractQ(const Event &event) const {
-    auto q = event.leptonIn().Momentum();
-    for(const Particle& lepOut:event.leptonsOut())
-		q-=lepOut.Momentum();
-    return q;
-}
-
 void Process::SetID(achilles::NuclearModel *model) {
     // Get range for interaction type
     m_id = ToID(model->Mode());
 
     // Get range for CC or NC
-    auto charge = m_info.LeptonicCharge();
+    auto charge = m_info.TransferredCharge();
     if(std::abs(charge) == 0) { m_id += 50; }
 
     // Add number of protons in initial state
-    for(const auto &nucleons : m_info.m_hadronic.first)
-        if(nucleons == PID::proton()) m_id++;
+    for(const PID& p : m_info.m_incoming)
+        if(p == PID::proton()) m_id++;
 
     // Add number of pions in the final state
-    for(const auto &particle : m_info.m_hadronic.second)
-        if(particle == PID::pion0() || std::abs(particle.AsInt()) == PID::pionp().AsInt()) m_id++;
+    for(const PID& p : m_info.m_outgoing)
+        if(p.IsPion()) m_id++;
 }
 
 std::string Process::Name(achilles::XSecBackend *backend) const {
     // TODO: Clean this up to better handle the header writing for cascade mode
-    if(m_info.m_leptonic.first == PID::undefined()) return "Cascade";
+    if(m_info.Beam() == PID::undefined()) return "Cascade";
 
     std::string name = backend->GetNuclearModel()->GetName();
     name += (m_id % 100) / 50 == 0 ? "CC" : "NC";
     // Add number of protons in initial state
     int nprotons = 0;
-    for(const auto &nucleons : m_info.m_hadronic.first)
+    for(const PID& nucleons : m_info.m_incoming)
         if(nucleons == PID::proton()) nprotons++;
     // Add number of pions in the final state
     int npions = 0;
-    for(const auto &particle : m_info.m_hadronic.second)
-        if(particle == PID::pion0() || std::abs(particle.AsInt()) == PID::pionp().AsInt()) npions++;
+    for(const PID& particle : m_info.m_outgoing)
+        if(particle.IsPion()) npions++;
     name += std::to_string(nprotons) + "p";
     name += std::to_string(npions) + "pi";
     return name;
@@ -163,7 +169,7 @@ std::string Process::Name(achilles::XSecBackend *backend) const {
 
 std::string Process::Description(achilles::XSecBackend *backend) const {
     // TODO: Clean this up to better handle the header writing for cascade mode
-    if(m_info.m_leptonic.first == PID::undefined()) return "Cascade Only";
+    if(m_info.Beam() == PID::undefined()) return "Cascade Only";
 
     std::string description = backend->GetNuclearModel()->GetName() + " ";
     std::stringstream ss;
@@ -175,7 +181,7 @@ std::string Process::Description(achilles::XSecBackend *backend) const {
 
 std::string Process::InspireHEP(achilles::XSecBackend *backend) const {
     // TODO: Clean this up to better handle the header writing for cascade mode
-    if(m_info.m_leptonic.first == PID::undefined()) return "";
+    if(m_info.Beam()== PID::undefined()) return "";
 
     return backend->GetNuclearModel()->InspireHEP();
 }
@@ -438,7 +444,7 @@ void ProcessGroup::EventSetup(Event& event) {
 
     // Otherwise, we need to fill the event with the selected process
     Process& process = m_processes[process_opt.value()];
-    event.Flux() = m_beam->EvaluateFlux(process.Info().m_leptonic.first, event.leptonIn().Momentum());
+    event.Flux() = m_beam->EvaluateFlux(process.Info().Beam(), event.leptonIn().Momentum());
     event.ProcessId() = process.ID();
 	// At this point, the event's PIDs have all been resolved;
 	// we can now fill the rest of the event with anything PID-dependent,
@@ -447,7 +453,7 @@ void ProcessGroup::EventSetup(Event& event) {
 }
 
 void ProcessGroup::SetupRemnant(Event& event) {
-	EventVertex* targetVertex=event.uniqueVertex(EventVertex::StatusCode::target);
+	EventVertex* targetVertex=event.uniqueVertex(EventVertex::StatusCode::target_split);
 	Particle& init_nuc=event.particlesIn(targetVertex->Index())[0].get();
 	if(!init_nuc.IsComposite())
 		return;

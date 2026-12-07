@@ -36,7 +36,7 @@ TEST_CASE("EventVertex", "[EventHistory]") {
         CHECK(!node.IsPropagation());
         CHECK(node.IsInternal());
         CHECK(!node.IsExternal());
-        CHECK(node.Status() == achilles::EventVertex::StatusCode::cascade);
+        CHECK(node.Status() == achilles::EventVertex::StatusCode::cascade_hit);
     }
 }
 
@@ -94,7 +94,7 @@ TEST_CASE("EventHistory", "[EventHistory]") {
 
     achilles::EventHistory history;
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
-                      {target}, {nuc_in, remnant}, achilles::EventHistoryNode::StatusCode::target);
+                      {target}, {nuc_in, remnant}, achilles::EventVertex::StatusCode::target_split);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
                       {beam}, {neutrino}, achilles::EventVertex::StatusCode::beam);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
@@ -152,7 +152,7 @@ TEST_CASE("EventHistory", "[EventHistory]") {
 
         history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
                           {nuc_in, neutrino}, {nuc_out, lepton},
-                          achilles::EventVertex::StatusCode::target);
+                          achilles::EventVertex::StatusCode::target_split);
         CHECK_THROWS_WITH(history.Target(), "EventHistory: Only one target node is allowed!");
     }
 
@@ -190,7 +190,7 @@ TEST_CASE("EventHistory Visitor", "[EventHistory]") {
 
     achilles::EventHistory history;
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
-                      {target}, {nuc_in, remnant}, achilles::EventHistoryNode::StatusCode::target);
+                      {target}, {nuc_in, remnant}, achilles::EventVertex::StatusCode::target_split);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
                       {beam}, {neutrino}, achilles::EventVertex::StatusCode::beam);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
@@ -241,7 +241,7 @@ TEST_CASE("EventHistory Copy", "[EventHistory]") {
 
     achilles::EventHistory history;
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
-                      {target}, {nuc_in}, achilles::EventVertex::StatusCode::target);
+                      {target}, {nuc_in}, achilles::EventVertex::StatusCode::target_split);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},
                       {beam}, {neutrino}, achilles::EventVertex::StatusCode::beam);
     history.AddVertex({8.1502403531109633e-13, 3.6163822359943019e-13, 1.0579315614474801e-12},

@@ -83,22 +83,22 @@ class Particle {
     ///@param status: The status code of the particle (default = 0)
     ///@param mothers: The mother particles of the particle (default = Empty)
     ///@param daughters: The daughter particles of the particle (default = Empty)
-    explicit Particle(const PID &pid = PID{0}, FourVector mom = FourVector(),
-                      ThreeVector pos = ThreeVector(),
+    explicit Particle(const PID &pid = PID{0}, const FourVector& mom = {},
+                      const ThreeVector& pos = {},
                       const ParticleStatus &_status = ParticleStatus::background) noexcept
         : info(pid), momentum(std::move(mom)), position(std::move(pos)), status(_status) {
         formationZone = 0;
     }
 
-    explicit Particle(const long int &pid, const FourVector &mom = FourVector(),
-                      ThreeVector pos = ThreeVector(), const int &_status = 0) noexcept
+    explicit Particle(const long int &pid, const FourVector &mom = {},
+                      const ThreeVector& pos = {}, const int &_status = 0) noexcept
         : info(pid), momentum(mom), position(std::move(pos)),
           status(static_cast<ParticleStatus>(_status)) {
         formationZone = 0;
     }
 
-    explicit Particle(ParticleInfo _info, const FourVector &mom = FourVector(),
-                      ThreeVector pos = ThreeVector(),
+    explicit Particle(const ParticleInfo& _info, const FourVector &mom = {},
+                      const ThreeVector& pos = {},
                       ParticleStatus _status = ParticleStatus::background) noexcept
         : info(std::move(_info)), momentum(std::move(mom)), position(std::move(pos)),
           status(std::move(_status)) {
