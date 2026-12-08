@@ -7,10 +7,8 @@
 #include "Achilles/ParticleInfo.hh"
 #include "fmt/format.h"
 
-#include <map>
+#include <optional>
 #include <sstream>
-#include <string>
-#include <vector>
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wsign-conversion"
@@ -20,28 +18,42 @@
 namespace achilles {
 
 class PID;
+using vPIDs = std::vector<PID>;
 
 struct ProcessInfo {
-    using leptonic_state = std::pair<achilles::PID, std::vector<achilles::PID>>;
-    using hadronic_state = std::pair<std::vector<achilles::PID>, std::vector<achilles::PID>>;
-    using spectator_state = std::vector<achilles::PID>;
     ProcessInfo() = default;
-    ProcessInfo(leptonic_state leptons) : m_leptonic{leptons} {}
 
-    leptonic_state m_leptonic{};
-    hadronic_state m_hadronic{};
-    spectator_state m_spectator{};
+    vPIDs m_incoming{}, m_outgoing{}, m_spectator{};
+    /// Target Hadron goes here in DIS;
+    /// for other processes, it's included in incoming
+    std::optional<PID> m_dis_hadron_in{};
+
     size_t FinalStateMultiplicity() const;
     size_t Multiplicity() const;
     std::vector<double> Masses() const;
     std::vector<long> Ids() const;
     std::vector<long> m_mom_map;
-    int LeptonicCharge() const;
+    /// The amount of charge transferred from the Hadronic state to the Leptonic state,
+    /// calculated as (final leptonic charge) - (initial leptonic charge).
+    int TransferredCharge() const;
+
+    /// Current Implementation: Beam is always first in incoming
+    const PID &Beam() const { return m_incoming[0]; }
 
     bool operator==(const ProcessInfo &other) const {
-        return m_leptonic == other.m_leptonic && m_hadronic == other.m_hadronic &&
-               m_spectator == other.m_spectator;
-        ;
+        return m_incoming == other.m_incoming && m_outgoing == other.m_outgoing &&
+               m_spectator == other.m_spectator && m_dis_hadron_in == other.m_dis_hadron_in;
+    }
+
+    /// Tests whether two ProcessInfos have the same "structure":
+    /// whether the numbers of incoming/outgoing/spectator PIDs are equal,
+    /// even if the actual PIDs don't match.
+    /// This check must pass in order to reassign a built Event's ProcessInfo.
+    bool equalStructureTo(const ProcessInfo &other) const {
+        return m_incoming.size() == other.m_incoming.size() &&
+               m_outgoing.size() == other.m_outgoing.size() &&
+               m_spectator.size() == other.m_spectator.size() &&
+               m_dis_hadron_in.has_value() == other.m_dis_hadron_in.has_value();
     }
 
     template <typename OStream> friend OStream &operator<<(OStream &os, const ProcessInfo &info) {
@@ -64,11 +76,9 @@ template <> struct formatter<achilles::ProcessInfo> {
 
     auto format(const achilles::ProcessInfo &info, format_context &ctx) const
         -> format_context::iterator {
-        return format_to(
-            ctx.out(), "ProcessInfo([{}, {}] -> [{}, {}])", info.m_leptonic.first,
-            fmt::join(info.m_hadronic.first.begin(), info.m_hadronic.first.end(), ", "),
-            fmt::join(info.m_leptonic.second.begin(), info.m_leptonic.second.end(), ", "),
-            fmt::join(info.m_hadronic.second.begin(), info.m_hadronic.second.end(), ", "));
+        return format_to(ctx.out(), "ProcessInfo([{}] -> [{}])",
+                         fmt::join(info.m_incoming.begin(), info.m_incoming.end(), ", "),
+                         fmt::join(info.m_outgoing.begin(), info.m_outgoing.end(), ", "));
     }
 };
 } // namespace fmt
@@ -79,9 +89,8 @@ template <> struct convert<achilles::ProcessInfo> {
     static bool decode(const Node &node, achilles::ProcessInfo &info) {
         if(!node.IsMap()) return false;
         if(!node["Leptons"].IsSequence()) return false;
-        const auto initial = node["Leptons"][0].as<achilles::PID>();
-        const auto final = node["Leptons"][1].as<std::vector<achilles::PID>>();
-        info = achilles::ProcessInfo({initial, final});
+        info.m_incoming = {node["Leptons"][0].as<achilles::PID>()};
+        info.m_outgoing = node["Leptons"][1].as<achilles::vPIDs>();
         return true;
     }
 };

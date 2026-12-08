@@ -7,8 +7,8 @@
 #include "Achilles/DecayHandler.hh"
 #include "Achilles/Interactions.hh"
 #include "Achilles/Interpolation.hh"
-#include "Achilles/Units.hh"
 #include "Achilles/Nucleus.hh"
+#include "Achilles/Units.hh"
 
 namespace achilles {
 
@@ -40,7 +40,8 @@ class NucleonNucleon : public Interaction, RegistrableInteraction<NucleonNucleon
 
     // These functions are defined in the base class
     std::vector<std::pair<PID, PID>> InitialStates() const override;
-    InteractionResults CrossSection(const Particle&,Particle*,size_t,const Nucleus*) const override;
+    InteractionResults CrossSection(const Particle &, Particle *, size_t,
+                                    const Nucleus *) const override;
     std::vector<Particle> GenerateMomentum(const Particle &part1, const Particle &part2,
                                            const std::vector<PID> &out_pids,
                                            Random &) const override;

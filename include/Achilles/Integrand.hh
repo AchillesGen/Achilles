@@ -26,7 +26,7 @@ template <typename T> class Integrand {
     Integrand(Func<T> func) : m_func{std::move(func)} {}
 
     // Function Utilities
-    double operator()(const T& point, double wgt) const { return m_func(point, wgt); }
+    double operator()(const T &point, double wgt) const { return m_func(point, wgt); }
     Func<T> Function() const { return m_func; }
     Func<T> &Function() { return m_func; }
 
@@ -81,11 +81,11 @@ template <typename T> class Integrand {
     }
 
     // Interface to MultiChannel integration
-    void GeneratePoint(size_t channel, std::vector<double> &rans, T& point) const {
+    void GeneratePoint(size_t channel, std::vector<double> &rans, T &point) const {
         channels[channel].integrator.Grid()(rans);
         channels[channel].mapping->GeneratePoint(point, rans);
     }
-    double GenerateWeight(const std::vector<double> &wgts, const T& point,
+    double GenerateWeight(const std::vector<double> &wgts, const T &point,
                           std::vector<double> &densities) {
         double weight{};
         std::vector<double> rans;

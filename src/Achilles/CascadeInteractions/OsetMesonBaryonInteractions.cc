@@ -28,15 +28,16 @@ OsetMesonBaryonInteraction::OsetMesonBaryonInteraction(const YAML::Node &) {
     in_out_states[{-PID::pionp(), PID::neutron()}] = {{-PID::pionp(), PID::neutron()}};
 }
 
-InteractionResults OsetMesonBaryonInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
+InteractionResults OsetMesonBaryonInteraction::CrossSection(const Particle &kicked,
+                                                            Particle *remnant, size_t rem_idx,
+                                                            const Nucleus *nuc) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
 
     double sqrts = (kicked.Momentum() + hit.Momentum()).M();
 
     InteractionResults results;
 
-    auto QECrossSections = Oset.QECrossSection(kicked,hit,nuc);
+    auto QECrossSections = Oset.QECrossSection(kicked, hit, nuc);
 
     spdlog::debug("Incoming:");
     spdlog::debug("{}", kicked);

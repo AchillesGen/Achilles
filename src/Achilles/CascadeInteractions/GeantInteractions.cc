@@ -111,9 +111,9 @@ void GeantInteraction::LoadData(bool samePID, const HighFive::Group &group) {
     }
 }
 
-InteractionResults GeantInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus*) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
+InteractionResults GeantInteraction::CrossSection(const Particle &kicked, Particle *remnant,
+                                                  size_t rem_idx, const Nucleus *) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
 
     bool samePID = kicked.ID() == hit.ID();
     ThreeVector boostCM = (kicked.Momentum() + hit.Momentum()).BoostVector();

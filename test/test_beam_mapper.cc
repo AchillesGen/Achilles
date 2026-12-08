@@ -5,8 +5,8 @@
 #include "catch2/matchers/catch_matchers_vector.hpp"
 
 #include "Achilles/BeamMapper.hh"
-#include "Achilles/ParticleInfo.hh"
 #include "Achilles/Event.hh"
+#include "Achilles/ParticleInfo.hh"
 #include "Approx.hh"
 #include "mock_classes.hh"
 
@@ -40,7 +40,7 @@ TEST_CASE("BeamMapper", "[PhaseSpace]") {
             achilles::BeamMapper mapper(0, beam);
             mapper.SetMasses({0, achilles::Constant::mN2});
             std::vector<achilles::FourVector> mom(1);
-			achilles::Event event(mom);
+            achilles::Event event(mom);
             mapper.GeneratePoint(event, beam_rans);
             double wgt = mapper.GenerateWeight(event, new_rans);
             CHECK_THAT(beam_rans, Catch::Matchers::Approx(new_rans));
@@ -51,11 +51,11 @@ TEST_CASE("BeamMapper", "[PhaseSpace]") {
         SECTION("Reverse") {
             achilles::BeamMapper mapper(0, beam);
             mapper.SetMasses({0, achilles::Constant::mN2});
-			std::vector<achilles::FourVector> mom={beam_mom};
-			achilles::Event event(mom);
+            std::vector<achilles::FourVector> mom = {beam_mom};
+            achilles::Event event(mom);
             double wgt = mapper.GenerateWeight(event, new_rans);
             std::vector<achilles::FourVector> mom2(1);
-			achilles::Event event2(mom2);
+            achilles::Event event2(mom2);
             mapper.GeneratePoint(event2, new_rans);
             CHECK_THAT(beam_rans, Catch::Matchers::Approx(new_rans));
             CHECK(wgt == 1.0);

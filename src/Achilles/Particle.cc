@@ -49,13 +49,11 @@ void Particle::BackPropagate(const double &time) noexcept {
 
 void Particle::Rotate(const std::array<double, 9> &rot_mat) noexcept {
     momentum = momentum.Rotate(rot_mat);
-	for(Particle& part:sub_parts)
-		part.Rotate(rot_mat);
+    for(Particle &part : sub_parts) part.Rotate(rot_mat);
 }
 void Particle::RotateBack(const std::array<double, 9> &rot_mat) noexcept {
     momentum = momentum.RotateBack(rot_mat);
-	for(Particle& part:sub_parts)
-		part.RotateBack(rot_mat);
+    for(Particle &part : sub_parts) part.RotateBack(rot_mat);
 }
 
 bool Particle::equalsIgnoreVertices(const Particle &other) const noexcept {
@@ -65,14 +63,13 @@ bool Particle::equalsIgnoreVertices(const Particle &other) const noexcept {
     if(momentum != other.momentum) return false;
     if(position != other.position) return false;
     if(mothers != other.mothers) return false;
-	if(cascade_id != other.cascade_id) return false;
+    if(cascade_id != other.cascade_id) return false;
     return true;
 }
 
-bool Particle::operator==(const Particle& other) const noexcept {
-	return equalsIgnoreVertices(other)
-		&&start_vertex==other.start_vertex
-		&&end_vertex==other.end_vertex;
+bool Particle::operator==(const Particle &other) const noexcept {
+    return equalsIgnoreVertices(other) && start_vertex == other.start_vertex &&
+           end_vertex == other.end_vertex;
 }
 
 std::string Particle::ToString() const noexcept {
@@ -115,39 +112,36 @@ bool operator==(const Particle &lhs, const std::reference_wrapper<Particle> &rhs
     return lhs == rhs.get();
 }
 
-void Particle::Move(const ThreeVector& dx) {
-	position+=dx;
-	for(Particle& part:sub_parts)
-		part.Move(dx);
+void Particle::Move(const ThreeVector &dx) {
+    position += dx;
+    for(Particle &part : sub_parts) part.Move(dx);
 }
 
-
-std::pair<Particle,Particle> Particle::splitSingle(size_t partIndex) {
-	switch(sub_parts.size()) {
-		case 0:
-			throw std::runtime_error("Particle::splitSingle(): Cannot split a noncomposite particle");
-		case 1:
-			spdlog::debug("Composite Particle represents only One Piece, returning that piece");
-			return std::pair<Particle,Particle>(sub_parts[partIndex],Particle());
-		case 2:
-			return std::pair<Particle,Particle>(sub_parts[partIndex],sub_parts[1-partIndex]);
-	}
-	vParticles remaining;
-	remaining.reserve(sub_parts.size()-1);
-	for(size_t i=0;i<sub_parts.size();i++)
-		if(i!=partIndex)
-			remaining.push_back(sub_parts[i]);
-	return std::pair<Particle,Particle>(sub_parts[partIndex],
-		NuclearRemnant(remaining,status,momentum,position));
+std::pair<Particle, Particle> Particle::splitSingle(size_t partIndex) {
+    switch(sub_parts.size()) {
+    case 0:
+        throw std::runtime_error("Particle::splitSingle(): Cannot split a noncomposite particle");
+    case 1:
+        spdlog::debug("Composite Particle represents only One Piece, returning that piece");
+        return std::pair<Particle, Particle>(sub_parts[partIndex], Particle());
+    case 2:
+        return std::pair<Particle, Particle>(sub_parts[partIndex], sub_parts[1 - partIndex]);
+    }
+    vParticles remaining;
+    remaining.reserve(sub_parts.size() - 1);
+    for(size_t i = 0; i < sub_parts.size(); i++)
+        if(i != partIndex) remaining.push_back(sub_parts[i]);
+    return std::pair<Particle, Particle>(sub_parts[partIndex],
+                                         NuclearRemnant(remaining, status, momentum, position));
 }
-std::pair<Particle,Particle> Particle::splitSingleRandom(PID type) {
-	std::vector<size_t> candidates;
-	for(size_t i=0;i<sub_parts.size();i++)
-		if(sub_parts[i].ID()==type)
-			candidates.push_back(i);
-	if(candidates.empty())
-		throw std::runtime_error(fmt::format("NuclearRemnant::splitSingleRandom(): No particle with PID {} was found",type));
-	return splitSingle(Random::Instance().Pick(candidates));
+std::pair<Particle, Particle> Particle::splitSingleRandom(PID type) {
+    std::vector<size_t> candidates;
+    for(size_t i = 0; i < sub_parts.size(); i++)
+        if(sub_parts[i].ID() == type) candidates.push_back(i);
+    if(candidates.empty())
+        throw std::runtime_error(fmt::format(
+            "NuclearRemnant::splitSingleRandom(): No particle with PID {} was found", type));
+    return splitSingle(Random::Instance().Pick(candidates));
 }
 
 } // namespace achilles

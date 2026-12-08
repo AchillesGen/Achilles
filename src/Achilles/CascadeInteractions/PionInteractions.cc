@@ -42,10 +42,11 @@ std::vector<Particle> PionInteraction::GenerateMomentum(const Particle &particle
     return absorption->GenerateMomentum(particle1, particle2, out_pids, random);
 }
 
-InteractionResults PionInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
-    InteractionResults Quasielastic_xsec = hard_scatter->CrossSection(kicked,remnant,rem_idx,nuc);
-    InteractionResults Absorption_xsec = absorption->CrossSection(kicked,remnant,rem_idx,nuc);
+InteractionResults PionInteraction::CrossSection(const Particle &kicked, Particle *remnant,
+                                                 size_t rem_idx, const Nucleus *nuc) const {
+    InteractionResults Quasielastic_xsec =
+        hard_scatter->CrossSection(kicked, remnant, rem_idx, nuc);
+    InteractionResults Absorption_xsec = absorption->CrossSection(kicked, remnant, rem_idx, nuc);
 
     InteractionResults results = Quasielastic_xsec;
     results.insert(results.begin(), Absorption_xsec.begin(), Absorption_xsec.end());

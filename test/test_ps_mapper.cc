@@ -4,11 +4,11 @@
 #include "catch2/catch_test_macros.hpp"
 #include "catch2/matchers/catch_matchers_vector.hpp"
 
+#include "Achilles/Event.hh"
 #include "Achilles/FinalStateMapper.hh"
 #include "Achilles/HadronicMapper.hh"
 #include "Achilles/PhaseSpaceBuilder.hh"
 #include "Achilles/PhaseSpaceMapper.hh"
-#include "Achilles/Event.hh"
 #include "Approx.hh"
 #include "mock_classes.hh"
 
@@ -23,19 +23,15 @@ class DummyHadron : public achilles::HadronicBeamMapper,
         return std::make_unique<DummyHadron>(info);
     }
 
-    void GeneratePoint(achilles::Event& event, const std::vector<double> &) override {
+    void GeneratePoint(achilles::Event &event, const std::vector<double> &) override {
         event.addHadronIn({achilles::Constant::mN, 0, 0, 0});
     }
-    double GenerateWeight(const achilles::Event&,
-                          std::vector<double> &) override {
-        return 1.0;
-    }
+    double GenerateWeight(const achilles::Event &, std::vector<double> &) override { return 1.0; }
     size_t NDims() const override { return 0; }
 };
 
-class DummyFS
-    : public achilles::FinalStateMapper,
-      achilles::Registrable<achilles::FinalStateMapper, DummyFS, std::vector<double>> {
+class DummyFS : public achilles::FinalStateMapper,
+                achilles::Registrable<achilles::FinalStateMapper, DummyFS, std::vector<double>> {
   public:
     DummyFS(const std::vector<double> &) : FinalStateMapper(2) {}
     static std::string Name() { return "DummyFS"; }
@@ -43,14 +39,11 @@ class DummyFS
         return std::make_unique<DummyFS>(m);
     }
 
-    void GeneratePoint(achilles::Event& event, const std::vector<double> &) override {
+    void GeneratePoint(achilles::Event &event, const std::vector<double> &) override {
         event.addHadronOut({achilles::Constant::mN, 0, 0, 0});
         event.addHadronOut({achilles::Constant::mN, 0, 0, 0});
     }
-    double GenerateWeight(const achilles::Event&,
-                          std::vector<double> &) override {
-        return 1.0;
-    }
+    double GenerateWeight(const achilles::Event &, std::vector<double> &) override { return 1.0; }
 };
 
 TEST_CASE("PhaseSpaceBuilder", "[PhaseSpace]") {
@@ -61,7 +54,7 @@ TEST_CASE("PhaseSpaceBuilder", "[PhaseSpace]") {
     achilles::FourVector beam_mom = {achilles::Constant::mN, 0, 0, 0};
     std::vector<achilles::FourVector> expected = {beam_mom, beam_mom, beam_mom, beam_mom};
     std::vector<achilles::FourVector> output(4);
-	achilles::Event event(output);
+    achilles::Event event(output);
     auto mapper =
         achilles::PSBuilder(info).Beam(beam, 0).Hadron("DummyHadron").FinalState("DummyFS").build();
     std::vector<double> rans(2);
@@ -100,8 +93,8 @@ TEST_CASE("PhaseSpaceMapper", "[PhaseSpace]") {
     std::vector<double> final_state_rans{0.5, 0.5}, final_state_rans_out(2);
     std::vector<double> rans{0.5, 0.5, 0.5, 0.5, 0.5, 0.5}, rans_out(6);
 
-	achilles::Event final_state_event(final_state_mom),event_out(mom_out),
-					event(mom),event2(mom2),event3(mom3);
+    achilles::Event final_state_event(final_state_mom), event_out(mom_out), event(mom),
+        event2(mom2), event3(mom3);
 
     REQUIRE_CALL(*beam_map, NDims()).TIMES(2).LR_RETURN((beam_dims));
     REQUIRE_CALL(*beam_map, GeneratePoint(event, lbeam_rans))

@@ -61,18 +61,19 @@ class Interaction {
     ///@param kicked: The propagating particle
     ///@param remnant: The composite particle containing all background nucleons
     ///@param rem_idx: The position within the remnant of the "main" particle being interacted with
-	///@param nuc: The Nucleus object within which this interaction is taking place
+    ///@param nuc: The Nucleus object within which this interaction is taking place
     ///@return double: The cross-section
-    virtual double TotalCrossSection(const Particle&,Particle*,size_t,const Nucleus*) const;
+    virtual double TotalCrossSection(const Particle &, Particle *, size_t, const Nucleus *) const;
 
     /// Function to determine the cross-section between two particles
     /// broken down into all possible final state channels
     ///@param kicked: The propagating particle
     ///@param remnant: The composite particle containing all background nucleons
     ///@param rem_idx: The position within the remnant of the "main" particle being interacted with
-	///@param nuc: The Nucleus object within which this interaction is taking place
+    ///@param nuc: The Nucleus object within which this interaction is taking place
     ///@return InteractionResults: The cross-section
-    virtual InteractionResults CrossSection(const Particle&,Particle*,size_t,const Nucleus*) const = 0;
+    virtual InteractionResults CrossSection(const Particle &, Particle *, size_t,
+                                            const Nucleus *) const = 0;
 
     /// Function to generate the final state particles
     ///@param part1: The first particle involved with the interaction
@@ -81,8 +82,7 @@ class Interaction {
     ///@param rands: The random numbers to use in the generation
     ///@return std::vector<Particle>: The final state particles
     virtual vParticles GenerateMomentum(const Particle &part1, const Particle &part2,
-                                                   const std::vector<PID> &out_pids,
-                                                   Random &) const = 0;
+                                        const std::vector<PID> &out_pids, Random &) const = 0;
 
     virtual std::string GetName() const = 0;
     static std::string Name() { return "Interaction"; }

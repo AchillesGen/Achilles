@@ -5,9 +5,9 @@
 #define ACHILLES_CASCADEINTERACTIONS_OsetMESONBARYONINTERACTIONS
 
 #include "Achilles/Interactions.hh"
+#include "Achilles/Nucleus.hh"
 #include "Achilles/OsetCrossSections.hh"
 #include "Achilles/Particle.hh"
-#include "Achilles/Nucleus.hh"
 
 namespace achilles {
 
@@ -39,7 +39,8 @@ class OsetMesonBaryonInteraction : public Interaction,
     std::vector<std::pair<PID, PID>> InitialStates() const override;
 
     // Cross sections and pairs of PIDs for all possible final states
-    InteractionResults CrossSection(const Particle&,Particle*,size_t,const Nucleus*) const override;
+    InteractionResults CrossSection(const Particle &, Particle *, size_t,
+                                    const Nucleus *) const override;
 
     std::vector<Particle> GenerateMomentum(const Particle &part1, const Particle &part2,
                                            const std::vector<PID> &out_pids,

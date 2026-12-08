@@ -10,8 +10,8 @@
 #include "Achilles/Achilles.hh"
 #include "Achilles/EventVertex.hh"
 #include "Achilles/Nucleus.hh"
-#include "Achilles/ProcessInfo.hh"
 #include "Achilles/Particle.hh"
+#include "Achilles/ProcessInfo.hh"
 
 namespace achilles {
 
@@ -27,30 +27,29 @@ using dqParticles = std::deque<Particle>;
 using refParticles = std::vector<std::reference_wrapper<Particle>>;
 using crefParticles = std::vector<std::reference_wrapper<const Particle>>;
 
-
 class Event {
   public:
     Event() = default;
-	Event(const ProcessInfo& pi,std::shared_ptr<Nucleus> nuc,double vwgt=0.0);
-	Event(const Event&);
+    Event(const ProcessInfo &pi, std::shared_ptr<Nucleus> nuc, double vwgt = 0.0);
+    Event(const Event &);
     Event &operator=(const Event &);
     MOCK ~Event() = default;
 
     void Finalize();
 
-	/// Returns the particle representing the remnant that is currently in
-	/// the event's final state (no end vertex), or nullptr if none exists.
-	Particle* Remnant();
+    /// Returns the particle representing the remnant that is currently in
+    /// the event's final state (no end vertex), or nullptr if none exists.
+    Particle *Remnant();
 
-	Particle& fromCascadeID(int);
+    Particle &fromCascadeID(int);
 
     MOCK const std::shared_ptr<Nucleus> &CurrentNucleus() const { return m_nuc; }
     MOCK std::shared_ptr<Nucleus> &CurrentNucleus() { return m_nuc; }
-	const ProcessInfo& processInfo() const { return m_processInfo; }
-	/// Sets the event's ProcessInfo to the given value;
-	/// if needed, existing particles in the event that matched
-	/// the previous ProcessInfo are also updated to match the new one.
-	void setProcessInfo(const ProcessInfo& _info);
+    const ProcessInfo &processInfo() const { return m_processInfo; }
+    /// Sets the event's ProcessInfo to the given value;
+    /// if needed, existing particles in the event that matched
+    /// the previous ProcessInfo are also updated to match the new one.
+    void setProcessInfo(const ProcessInfo &_info);
 
     const double &Flux() const { return flux; }
     double &Flux() { return flux; }
@@ -59,99 +58,88 @@ class Event {
     void Rotate(const std::array<double, 9> &);
     void Display() const;
 
-	dqParticles& Particles() { return hist_particles; }
+    dqParticles &Particles() { return hist_particles; }
 
-	/// Resets the event to its starting configuration
-	/// so it can be passed through the mappers again.
-	/// Intended for training/optimization purposes.
-	void reset() {
-		vertices.clear();
-		hist_particles.clear();
-		m_wgt=flux=0.0;
-		m_process_id=0;
-	}
+    /// Resets the event to its starting configuration
+    /// so it can be passed through the mappers again.
+    /// Intended for training/optimization purposes.
+    void reset() {
+        vertices.clear();
+        hist_particles.clear();
+        m_wgt = flux = 0.0;
+        m_process_id = 0;
+    }
 
     bool operator==(const Event &other) const {
-        return m_nuc==other.m_nuc
-				&&vertices==other.vertices
-				&&hist_particles==other.hist_particles;
+        return m_nuc == other.m_nuc && vertices == other.vertices &&
+               hist_particles == other.hist_particles;
     }
 
     int &ProcessId() { return m_process_id; }
     const int &ProcessId() const { return m_process_id; }
+    FourVector ExtractQ() const;
 
-	/// Adds a new vertex to the history with the specified Status and Position.
-	/// Returns the new index of the created vertex
-	size_t addVertex(EventVertex::StatusCode,const ThreeVector& = {});
-	/// Adds a new particle with the specified start and end vertices.
-	void addParticle(const Particle&,size_t,size_t);
+    /// Adds a new vertex to the history with the specified Status and Position.
+    /// Returns the new index of the created vertex
+    size_t addVertex(EventVertex::StatusCode, const ThreeVector & = {});
+    /// Adds a new particle with the specified start and end vertices.
+    void addParticle(const Particle &, size_t, size_t);
 
-	EventVertex* vertex(size_t);
-	const EventVertex* vertex(size_t) const;
-	size_t nVertices() const { return vertices.size(); }
-	/// Accepts a Vertex Index, returns other Vertex Indices
-	std::vector<size_t> ChildVertices(size_t) const;
-	/// Accepts a Vertex Index, returns other Vertex Indices
-	std::vector<size_t> ParentVertices(size_t) const;
-	EventVertex* uniqueVertex(EventVertex::StatusCode);
-	const EventVertex* uniqueVertex(EventVertex::StatusCode) const;
-	/// Current implementation: primary is always at 0
-	EventVertex* Primary() { return &vertices[0]; }
-	const EventVertex* Primary() const { return &vertices[0]; }
+    EventVertex *vertex(size_t);
+    const EventVertex *vertex(size_t) const;
+    size_t nVertices() const { return vertices.size(); }
+    /// Accepts a Vertex Index, returns other Vertex Indices
+    std::vector<size_t> ChildVertices(size_t) const;
+    /// Accepts a Vertex Index, returns other Vertex Indices
+    std::vector<size_t> ParentVertices(size_t) const;
+    EventVertex *uniqueVertex(EventVertex::StatusCode);
+    const EventVertex *uniqueVertex(EventVertex::StatusCode) const;
+    /// Current implementation: primary is always at 0
+    EventVertex *Primary() { return &vertices[0]; }
+    const EventVertex *Primary() const { return &vertices[0]; }
 
-	/// Returns all particles that don't currently start on a vertex
-	refParticles allInitialStateParticles();
-	crefParticles allInitialStateParticles() const;
-	/// Returns all particles that don't currently end on a vertex
-	refParticles allFinalStateParticles();
-	crefParticles allFinalStateParticles() const;
+    /// Returns all particles that don't currently start on a vertex
+    refParticles allInitialStateParticles();
+    crefParticles allInitialStateParticles() const;
+    /// Returns all particles that don't currently end on a vertex
+    refParticles allFinalStateParticles();
+    crefParticles allFinalStateParticles() const;
 
-	/// All hadrons in the final state with the "propagating" status
-	refParticles PropagatingHadrons();
+    /// All hadrons in the final state with the "propagating" status
+    refParticles PropagatingHadrons();
 
-	refParticles particlesIn(size_t);
-	refParticles particlesOut(size_t);
-	crefParticles particlesIn(size_t) const;
-	crefParticles particlesOut(size_t) const;
+    refParticles particlesIn(size_t);
+    refParticles particlesOut(size_t);
+    crefParticles particlesIn(size_t) const;
+    crefParticles particlesOut(size_t) const;
 
-	/// When the size_t argument is 0,
-	/// these methods correspond to the ProcessInfo
-	Particle& leptonIn(size_t=0);
-	refParticles hadronsIn(size_t=0);
-	refParticles leptonsOut(size_t=0);
-	refParticles hadronsOut(size_t=0);
-	refParticles spectators();
-	const Particle& leptonIn(size_t=0) const;
-	crefParticles hadronsIn(size_t=0) const;
-	crefParticles leptonsOut(size_t=0) const;
-	crefParticles hadronsOut(size_t=0) const;
-	crefParticles spectators() const;
+    const Particle &leptonIn() const;
+    crefParticles spectators() const;
 
-	static vParticles MakeCopies(const refParticles&);
+    static vParticles MakeCopies(const refParticles &);
+    static vParticles MakeCopies(const crefParticles &);
 
-	// Traversal
-	void WalkHistory(HistoryVisitor&);
+    // Traversal
+    void WalkHistory(HistoryVisitor &);
 
-    refParticles FilterParticles(std::function<bool(const Particle&)> pred) {
+    refParticles FilterParticles(std::function<bool(const Particle &)> pred) {
         refParticles result;
-		for(Particle& p:hist_particles)
-			if(pred(p))
-				result.push_back(std::reference_wrapper(p));
+        for(Particle &p : hist_particles)
+            if(pred(p)) result.push_back(std::reference_wrapper(p));
         return result;
     }
-    crefParticles FilterParticles(std::function<bool(const Particle&)> pred) const {
+    crefParticles FilterParticles(std::function<bool(const Particle &)> pred) const {
         crefParticles result;
-		for(const Particle& p:hist_particles)
-			if(pred(p))
-				result.push_back(std::reference_wrapper(p));
+        for(const Particle &p : hist_particles)
+            if(pred(p)) result.push_back(std::reference_wrapper(p));
         return result;
     }
 
   private:
     // Variables
-	ProcessInfo m_processInfo;
+    ProcessInfo m_processInfo;
     std::shared_ptr<Nucleus> m_nuc;
-	std::vector<EventVertex> vertices{};
+    std::vector<EventVertex> vertices{};
     dqParticles hist_particles{};
     double m_wgt{}, flux{};
     int m_process_id{};
@@ -160,16 +148,17 @@ class Event {
 class HistoryVisitor {
   public:
     virtual ~HistoryVisitor() = default;
-    virtual void visit(Event&,size_t) = 0;
+    virtual void visit(Event &, size_t) = 0;
 };
 
 struct PrintVisitor : HistoryVisitor {
-	std::string data;
-	void visit(Event& event,size_t vertexIdx) {
-		refParticles in=event.particlesIn(vertexIdx),out=event.particlesOut(vertexIdx);
-		data+=fmt::format("Vertex({}, {{{}}} -> {{{}}})\n", achilles::ToString(event.vertex(vertexIdx)->Status()),
-				fmt::join(in.begin(), in.end(), ", "),fmt::join(out.begin(), out.end(), ", "));
-	}
+    std::string data;
+    void visit(Event &event, size_t vertexIdx) {
+        refParticles in = event.particlesIn(vertexIdx), out = event.particlesOut(vertexIdx);
+        data += fmt::format(
+            "Vertex({}, {{{}}} -> {{{}}})\n", achilles::ToString(event.vertex(vertexIdx)->Status()),
+            fmt::join(in.begin(), in.end(), ", "), fmt::join(out.begin(), out.end(), ", "));
+    }
 };
 
 struct PIDLocator : HistoryVisitor {
@@ -177,13 +166,13 @@ struct PIDLocator : HistoryVisitor {
     PID pid;
     int direction;
     PIDLocator(PID _pid, int dir) : pid(_pid), direction(dir) {}
-    void visit(Event& event,size_t vertexIdx) {
+    void visit(Event &event, size_t vertexIdx) {
         if(direction >= 0) {
-            for(Particle& particle:event.particlesOut(vertexIdx)) {
+            for(Particle &particle : event.particlesOut(vertexIdx)) {
                 if(particle.ID() == pid) particles.push_back(particle);
             }
         } else {
-            for(Particle& particle:event.particlesIn(vertexIdx)) {
+            for(Particle &particle : event.particlesIn(vertexIdx)) {
                 if(particle.ID() == pid) particles.push_back(particle);
             }
         }
@@ -206,10 +195,9 @@ template <> struct fmt::formatter<achilles::Event> {
         return it;
     }
 
-    auto format(const achilles::Event&, format_context &ctx) const
-        -> format_context::iterator {
+    auto format(const achilles::Event &, format_context &ctx) const -> format_context::iterator {
         // ctx.out() is an output iterator to write to
-        return format_to(ctx.out(),"Event. (TODO: Implement Formatted Output)");
+        return format_to(ctx.out(), "Event. (TODO: Implement Formatted Output)");
     }
 };
 

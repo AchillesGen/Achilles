@@ -114,14 +114,13 @@ class Nucleus {
     MOCK PID ID() const { return m_pid; }
 
     /// Returns a particle with initial momentum for at rest nucleus and correct PID.
-	/// If fillNucleons is true, the particle is a composite
-	/// with the output of GenerateConfig() as its subparticles
-    Particle InitParticle(bool fillNucleons=false) const {
+    /// If fillNucleons is true, the particle is a composite
+    /// with the output of GenerateConfig() as its subparticles
+    Particle InitParticle(bool fillNucleons = false) const {
         ParticleInfo info = ParticleInfo(ID());
         Particle result(info, {info.Mass(), 0, 0, 0}, {}, ParticleStatus::target);
-		if(fillNucleons) 
-			result.SubParts()=GenerateConfig();
-		return result;
+        if(fillNucleons) result.SubParts() = GenerateConfig();
+        return result;
     }
 
     /// Return the number of nucleons in the nucleus

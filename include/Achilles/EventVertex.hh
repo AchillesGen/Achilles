@@ -8,41 +8,41 @@ namespace achilles {
 class EventVertex {
   public:
     enum class StatusCode : int {
-        propagation = -2,
-        cascade = -1,
+        cascade_hit = -23,
+        propagation = -22,
         primary = 1,
-        beam = 2,
-        target = 3,
-        decay = 4,
-        shower = 5,
-		escape = 6,
-		capture = 7,
-		split = 8,
+        target_split = 21,
+        beam = 24,
+        decay = 25,
+        shower = 26,
+        escape = 27,
+        capture = 28,
+        cascade_split = 29,
+        extract_quark = 30,
     };
 
-    EventVertex(size_t idx,StatusCode status=StatusCode::cascade,ThreeVector position={})
+    EventVertex(size_t idx, StatusCode status, const ThreeVector &position = {})
         : m_idx{idx}, m_status{status}, m_position{position} {}
     EventVertex(const EventVertex &) = default;
 
-	bool operator==(const EventVertex& other) const noexcept {
-		return m_idx==other.m_idx
-				&&m_status==other.m_status
-				&&m_position==other.m_position;
-	}
+    bool operator==(const EventVertex &other) const noexcept {
+        return m_idx == other.m_idx && m_status == other.m_status && m_position == other.m_position;
+    }
 
-    // Status functions
+    // Member Accessors
+    size_t Index() const { return m_idx; }
     StatusCode &Status() { return m_status; }
     const StatusCode &Status() const { return m_status; }
-    bool IsCascade() const { return m_status == StatusCode::cascade; }
+    ThreeVector &Position() { return m_position; }
+    const ThreeVector &Position() const { return m_position; }
+
+    // Status Tests
+    bool IsCascade() const { return m_status == StatusCode::cascade_hit; }
     bool IsPropagation() const { return m_status == StatusCode::propagation; }
     bool IsDecay() const { return m_status == StatusCode::decay; }
     bool IsInternal() const { return IsCascade() || IsPropagation(); }
     bool IsExternal() const { return !IsInternal(); }
 
-    // Graph accessors
-    size_t Index() const { return m_idx; }
-    ThreeVector& Position() { return m_position; }
-	const ThreeVector& Position() const { return m_position; }
   private:
     size_t m_idx{};
     StatusCode m_status;
@@ -54,14 +54,14 @@ inline std::string ToString(EventVertex::StatusCode code) {
     switch(code) {
     case StatusCode::propagation:
         return "propagation";
-    case StatusCode::cascade:
-        return "cascade";
+    case StatusCode::cascade_hit:
+        return "cascade_hit";
     case StatusCode::primary:
         return "primary";
     case StatusCode::beam:
         return "beam";
-    case StatusCode::target:
-        return "target";
+    case StatusCode::target_split:
+        return "target_split";
     case StatusCode::decay:
         return "decay";
     case StatusCode::shower:
@@ -70,8 +70,10 @@ inline std::string ToString(EventVertex::StatusCode code) {
         return "escape";
     case StatusCode::capture:
         return "capture";
-	case StatusCode::split:
-		return "split";
+    case StatusCode::cascade_split:
+        return "cascade_split";
+    case StatusCode::extract_quark:
+        return "extract_quark";
     }
     return "UNKOWN";
 }

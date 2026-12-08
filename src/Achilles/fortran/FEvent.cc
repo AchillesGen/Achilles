@@ -7,7 +7,7 @@
 
 extern "C" {
 void GetEventMomentum(achilles::Event *e, size_t i, achilles::FourVector *p) {
-	p=&e->Particles()[i].Momentum();
+    p = &e->Particles()[i].Momentum();
 }
 
 void GetEventNucleus(achilles::Event *e, achilles::Nucleus *nuc) {

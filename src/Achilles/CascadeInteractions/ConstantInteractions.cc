@@ -17,13 +17,13 @@ ConstantInteraction::ConstantInteraction(const YAML::Node &node) {
     }
 }
 
-InteractionResults ConstantInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus*) const {
-	const Particle& hit=remnant->SubParts()[rem_idx];
+InteractionResults ConstantInteraction::CrossSection(const Particle &kicked, Particle *remnant,
+                                                     size_t rem_idx, const Nucleus *) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
 
     try {
         return m_interactions.at({kicked.ID(), hit.ID()});
-    } catch(std::out_of_range&) {
+    } catch(std::out_of_range &) {
         std::cout << kicked << " " << hit << std::endl;
         throw;
     }

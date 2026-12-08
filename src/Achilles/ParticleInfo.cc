@@ -5,9 +5,9 @@
 #include "Achilles/NuclearMass.hh"
 #include "Achilles/System.hh"
 
-#include <cstdlib>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 
@@ -133,51 +133,6 @@ ParticleInfo::ParticleDB ParticleInfo::particleDB;
 std::map<std::string, achilles::PID> ParticleInfo::nameToPID;
 std::map<PID, ParticleInfo::ContainerRule> ParticleInfo::rules;
 
-bool ParticleInfo::IsNucleon() const noexcept {
-    return info->id == PID::proton() || info->id == PID::neutron();
-}
-
-bool ParticleInfo::IsDelta() const noexcept {
-    return info->id == PID::deltapp() || info->id == PID::deltap() || info->id == PID::delta0() ||
-           info->id == PID::deltam();
-}
-
-bool ParticleInfo::IsPion() const noexcept {
-    return info->id == PID::pionp() || info->id == PID::pion0() || info->id == -PID::pionp();
-}
-
-bool ParticleInfo::IsBaryon() const noexcept {
-    if(IntID() % 10000 < 1000) return false;
-    return true;
-}
-
-bool ParticleInfo::IsBHadron() const noexcept {
-    if(IntID() < 100) return false;
-    if(IntID() - 100 * IntID() / 100 < 10) return false;
-    if((IntID() - 100 * IntID() / 100) / 10 == 5) return true;
-    if((IntID() - 1000 * IntID() / 1000) / 100 == 5) return true;
-    if((IntID() - 10000 * IntID() / 10000) / 1000 == 5) return true;
-    return false;
-}
-
-bool ParticleInfo::IsCHadron() const noexcept {
-    if(IntID() < 100) return false;
-    if(IntID() - 100 * IntID() / 100 < 10) return false;
-    if((IntID() - 100 * IntID() / 100) / 10 == 4) return true;
-    if((IntID() - 1000 * IntID() / 1000) / 100 == 4) return true;
-    if((IntID() - 10000 * IntID() / 10000) / 1000 == 4) return true;
-    return false;
-}
-
-bool ParticleInfo::IsSHadron() const noexcept {
-    if(IntID() < 100) return false;
-    if(IntID() - 100 * IntID() / 100 < 10) return false;
-    if((IntID() - 100 * IntID() / 100) / 10 == 3) return true;
-    if((IntID() - 1000 * IntID() / 1000) / 100 == 3) return true;
-    if((IntID() - 10000 * IntID() / 10000) / 1000 == 3) return true;
-    return false;
-}
-
 size_t ParticleInfo::NSpins() const noexcept {
     if(IsFermion()) {
         if(IntSpin() == 1)
@@ -226,11 +181,18 @@ std::vector<ParticleInfo> ParticleInfo::Decompose() const {
 }
 
 bool ParticleInfo::IsStable() const noexcept {
-    if(info->stable == 0) return false;
-    if(info->stable == 1) return true;
-    if(info->stable == 2 && !IsAnti()) return true;
-    if(info->stable == 3 && IsAnti()) return true;
-    return false;
+    switch(info->stable) {
+    case 0:
+        return false;
+    case 1:
+        return true;
+    case 2:
+        return !IsAnti();
+    case 3:
+        return IsAnti();
+    default:
+        return false;
+    }
 }
 
 void ParticleInfo::RegisterContainer(PID id, std::string name, std::vector<PID> members) {

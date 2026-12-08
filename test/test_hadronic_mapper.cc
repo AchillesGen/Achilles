@@ -5,11 +5,11 @@
 #include "catch2/catch_test_macros.hpp"
 
 #include "Achilles/Constants.hh"
+#include "Achilles/Event.hh"
 #include "Achilles/FourVector.hh"
 #include "Achilles/HadronicMapper.hh"
 #include "Achilles/ParticleInfo.hh"
 #include "Achilles/ProcessInfo.hh"
-#include "Achilles/Event.hh"
 
 TEST_CASE("HadronicMapper", "[PhaseSpace]") {
     achilles::ProcessInfo info({achilles::PID::electron(), {achilles::PID::electron()}});
@@ -18,7 +18,7 @@ TEST_CASE("HadronicMapper", "[PhaseSpace]") {
         SECTION("Coherent") {
             info.m_hadronic = {{achilles::PID::carbon()}, {achilles::PID::carbon()}};
             auto mapper = achilles::CoherentMapper::Construct(info, 0);
-			std::vector<achilles::FourVector> mom(1);
+            std::vector<achilles::FourVector> mom(1);
             achilles::Event event(mom);
             std::vector<double> ran(mapper->NDims());
             mapper->GeneratePoint(event, ran);
@@ -30,7 +30,7 @@ TEST_CASE("HadronicMapper", "[PhaseSpace]") {
         SECTION("QESpectral") {
             info.m_hadronic = {{achilles::PID::proton()}, {achilles::PID::proton()}};
             auto mapper = achilles::QESpectralMapper::Construct(info, 1);
-			std::vector<achilles::FourVector> mom={{1000, 0, 0, 1000}, {}};
+            std::vector<achilles::FourVector> mom = {{1000, 0, 0, 1000}, {}};
             achilles::Event event(mom);
             std::vector<double> ran = {0.5, 0.5, 0.5, 0.5};
             mapper->SetMasses({0, 0, 0, 0});
@@ -46,11 +46,12 @@ TEST_CASE("HadronicMapper", "[PhaseSpace]") {
         SECTION("Coherent") {
             info.m_hadronic = {{achilles::PID::carbon()}, {achilles::PID::carbon()}};
             auto mapper = achilles::CoherentMapper::Construct(info, 0);
-			std::vector<achilles::FourVector> mom={{achilles::ParticleInfo(achilles::PID::carbon()).Mass(), 0, 0, 0}};
+            std::vector<achilles::FourVector> mom = {
+                {achilles::ParticleInfo(achilles::PID::carbon()).Mass(), 0, 0, 0}};
             achilles::Event event(mom);
             std::vector<double> ran(mapper->NDims());
             mapper->GenerateWeight(event, ran);
-			std::vector<achilles::FourVector> mom2(1);
+            std::vector<achilles::FourVector> mom2(1);
             achilles::Event event2(mom2);
             mapper->GeneratePoint(event2, ran);
             CHECK(event == event2);
@@ -58,7 +59,7 @@ TEST_CASE("HadronicMapper", "[PhaseSpace]") {
         SECTION("QESpectral") {
             info.m_hadronic = {{achilles::PID::proton()}, {achilles::PID::proton()}};
             auto mapper = achilles::QESpectralMapper::Construct(info, 1);
-			std::vector<achilles::FourVector> mom={
+            std::vector<achilles::FourVector> mom = {
                 {1000, 0, 0, 1000},
                 {achilles::Constant::mN - 20, 400 * sin(M_PI / 4) * cos(M_PI / 6),
                  400 * sin(M_PI / 4) * sin(M_PI / 6), 400 * cos(M_PI / 4)},
@@ -67,7 +68,7 @@ TEST_CASE("HadronicMapper", "[PhaseSpace]") {
             std::vector<double> ran(4);
             mapper->SetMasses({0, 0, 0, 0});
             mapper->GenerateWeight(event, ran);
-			std::vector<achilles::FourVector> mom2(2);
+            std::vector<achilles::FourVector> mom2(2);
             achilles::Event event2(mom2);
             event2.Momentum()[0] = event.Momentum()[0];
             mapper->GeneratePoint(event2, ran);

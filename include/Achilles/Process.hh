@@ -54,7 +54,6 @@ class Process {
     }
     MOCK double Unweight(double weight) { return m_unweighter->AcceptEvent(weight); }
     double MaxWeight() { return m_unweighter->MaxValue(); }
-    FourVector ExtractQ(const Event &) const;
     double UnweightEff() const { return std::abs(m_xsec.Mean()) / m_unweighter->MaxValue(); }
     bool operator==(const Process &other) const { return m_info == other.m_info; }
 
@@ -95,7 +94,7 @@ class ProcessGroup {
     const std::vector<Process> &Processes() const { return m_processes; }
     // The group's process before container expansion; the first one added represents the group
     void SetProcessInfo(const ProcessInfo &info) {
-		spdlog::debug("Group Process: {}",info);
+        spdlog::debug("Group Process: {}", info);
         if(!m_process_info) m_process_info = info;
     }
 
@@ -118,16 +117,16 @@ class ProcessGroup {
     void Optimize();
     void Summary() const;
     Event GenerateEvent();
-	void EventSetup(Event&);
-	void SetupRemnant(Event&);
+    void EventSetup(Event &);
+    void SetupRemnant(Event &);
     const double &MaxWeight() const { return m_maxweight; }
     double &MaxWeight() { return m_maxweight; }
     void SetOptimize(bool optimize) { b_optimize = optimize; }
     size_t Multiplicity() const { return m_processes[0].Info().Multiplicity(); }
 
-	ProcessInfo& GroupProcessInfo() {
-		return m_process_info ? *m_process_info : m_processes[0].Info();
-	}
+    ProcessInfo &GroupProcessInfo() {
+        return m_process_info ? *m_process_info : m_processes[0].Info();
+    }
 
     // Metadata handlers
     std::vector<ProcessMetadata> Metadata() const;

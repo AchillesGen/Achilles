@@ -31,13 +31,13 @@ Cascade::Cascade(InteractionHandler interactions, const ProbabilityType &prob, A
       m_potential_prop(potential_prop) {
     switch(alg) {
     case Algorithm::Base:
-        algorithm = [&](Cascade *cascade,Particle& prop,vParticles& bg) -> size_t {
-            return cascade->BaseAlgorithm(prop,bg);
+        algorithm = [&](Cascade *cascade, Particle &prop, vParticles &bg) -> size_t {
+            return cascade->BaseAlgorithm(prop, bg);
         };
         break;
     case Algorithm::MFP:
-        algorithm = [&](Cascade *cascade,Particle& prop,vParticles& bg) -> size_t {
-            return cascade->MFPAlgorithm(prop,bg);
+        algorithm = [&](Cascade *cascade, Particle &prop, vParticles &bg) -> size_t {
+            return cascade->MFPAlgorithm(prop, bg);
         };
         break;
     }
@@ -176,7 +176,7 @@ std::size_t Cascade::GetInter(vParticles &, const Particle &, double &) {
 }
 
 void Cascade::Reset() {
-	last_id=0;
+    last_id = 0;
     integrators.clear();
     m_removal_debt.clear();
     m_track_recoil = false;
@@ -189,12 +189,12 @@ void Cascade::TransferDebt(int from, int to) {
     m_removal_debt.erase(it);
 }
 
-bool Cascade::PayRemovalEnergy(Particle& particle) {
-	// No remnant = no remaining potential = no need to pay?
-	if(!m_remnant) {
-		spdlog::debug("Cascade::PayRemovalEnergy(): Cannot pay, no remnant present");
-		return true;
-	}
+bool Cascade::PayRemovalEnergy(Particle &particle) {
+    // No remnant = no remaining potential = no need to pay?
+    if(!m_remnant) {
+        spdlog::debug("Cascade::PayRemovalEnergy(): Cannot pay, no remnant present");
+        return true;
+    }
     auto it = m_removal_debt.find(particle.cascadeID());
     if(it == m_removal_debt.end()) return true;
 
@@ -249,10 +249,9 @@ bool Cascade::PayRemovalEnergy(Particle& particle) {
 }
 
 void Cascade::InitializeIntegrator() {
-    for(Particle& part:m_propagating) {
+    for(Particle &part : m_propagating) {
         if(m_potential_prop && m_nucleus->GetPotential()->Hamiltonian(
-                                   part.Momentum().P(),
-                                   part.Position().P()) < Constant::mN) {
+                                   part.Momentum().P(), part.Position().P()) < Constant::mN) {
             part.Status() = ParticleStatus::captured;
             m_removal_debt.erase(part.cascadeID());
         } else {
@@ -262,10 +261,9 @@ void Cascade::InitializeIntegrator() {
 }
 
 void Cascade::UpdateKicked() {
-    for(Particle& part:m_propagating) {
-        if(m_potential_prop &&
-           m_nucleus->GetPotential()->Hamiltonian(
-               part.Momentum().P(), part.Position().P()) < Constant::mN) {
+    for(Particle &part : m_propagating) {
+        if(m_potential_prop && m_nucleus->GetPotential()->Hamiltonian(
+                                   part.Momentum().P(), part.Position().P()) < Constant::mN) {
             part.Status() = ParticleStatus::captured;
             m_removal_debt.erase(part.cascadeID());
         } else {
@@ -275,25 +273,25 @@ void Cascade::UpdateKicked() {
     }
 }
 
-void Cascade::UpdateTracked(Event& event) {
-	m_propagating=event.PropagatingHadrons();
-	m_remnant=event.Remnant();
+void Cascade::UpdateTracked(Event &event) {
+    m_propagating = event.PropagatingHadrons();
+    m_remnant = event.Remnant();
 }
 
 void Cascade::Validate(Event &event) {
     spdlog::trace("End of Event Status:");
-	if(!m_propagating.empty()) {
-		spdlog::error("Propagating Hadrons Remaining");
-        for(Particle& p:m_propagating) spdlog::error("{}", p);
+    if(!m_propagating.empty()) {
+        spdlog::error("Propagating Hadrons Remaining");
+        for(Particle &p : m_propagating) spdlog::error("{}", p);
         achilles::PrintVisitor visitor;
         event.WalkHistory(visitor);
         spdlog::error("Event history: {}", visitor.data);
         throw AchillesCascadeError("Cascade has failed. Insufficient max steps.");
-	}
+    }
     for(size_t idx = 0; idx < event.Particles().size(); ++idx) {
-        Particle& particle = event.Particles()[idx];
-        if(particle.isInFinalState() && particle.Info().IsResonance()
-				&& particle.Status() == ParticleStatus::final_state) {
+        Particle &particle = event.Particles()[idx];
+        if(particle.isInFinalState() && particle.Info().IsResonance() &&
+           particle.Status() == ParticleStatus::final_state) {
             static constexpr size_t nwarns = 10;
             static size_t iwarns = 0;
             if(iwarns < nwarns) {
@@ -308,26 +306,27 @@ void Cascade::Validate(Event &event) {
             vParticles particles_out = m_decays.Decay(particle);
             particle.Status() = ParticleStatus::decayed;
 
-			size_t decay_vertex=event.addVertex(EventVertex::StatusCode::decay,particle.Position());
-			particle.endVertex()=decay_vertex;
+            size_t decay_vertex =
+                event.addVertex(EventVertex::StatusCode::decay, particle.Position());
+            particle.endVertex() = decay_vertex;
 
             // Ensure outgoing particles are propagating and add to list of particles in event
             // and assign formation zone
             Particle remnant_out;
-			if(m_remnant) {
-				// If there's no tracked remnant, remnant_out will be ignored later
-				remnant_out=*m_remnant;
-				m_remnant->SubParts().clear();
-			}
+            if(m_remnant) {
+                // If there's no tracked remnant, remnant_out will be ignored later
+                remnant_out = *m_remnant;
+                m_remnant->SubParts().clear();
+            }
             bool repaid = false;
-            for(Particle& out : particles_out) {
+            for(Particle &out : particles_out) {
                 out.Status() = ParticleStatus::final_state;
                 out.Position() = particle.Position();
                 // This path bypasses Escaped, so settle here or the debt is never paid.
                 // The particle is already outside the nucleus, so it cannot be recaptured.
                 if(out.Info().IsBaryon()) {
-					// replaces TransferDebt()
-                    out.cascadeID()=particle.cascadeID();
+                    // replaces TransferDebt()
+                    out.cascadeID() = particle.cascadeID();
                     const bool owes = m_removal_debt.count(out.cascadeID()) > 0;
                     const FourVector before = out.Momentum();
                     if(!PayRemovalEnergy(out)) {
@@ -336,22 +335,21 @@ void Cascade::Validate(Event &event) {
                         m_removal_debt.erase(out.cascadeID());
                     } else if(owes && m_remnant != nullptr) {
                         // What the product paid goes to the remnant, as in Escaped.
-                        remnant_out.Momentum()+=before-out.Momentum();
+                        remnant_out.Momentum() += before - out.Momentum();
                         repaid = true;
                     }
                 }
-				event.addParticle(out,decay_vertex,Particle::OPEN_END);
+                event.addParticle(out, decay_vertex, Particle::OPEN_END);
             }
-			// Event was edited, must account for vector reallocation
-			if(m_remnant)
-				m_remnant=event.Remnant();
+            // Event was edited, must account for vector reallocation
+            if(m_remnant) m_remnant = event.Remnant();
 
             // When a product repaid removal energy the remnant took it up,
-			// so it enters and leaves this vertex to keep it balanced.
-            if(repaid&&m_remnant!=nullptr) {
-                m_remnant->endVertex()=decay_vertex;
-				event.addParticle(remnant_out,decay_vertex,Particle::OPEN_END);
-				m_remnant=&event.Particles().back();
+            // so it enters and leaves this vertex to keep it balanced.
+            if(repaid && m_remnant != nullptr) {
+                m_remnant->endVertex() = decay_vertex;
+                event.addParticle(remnant_out, decay_vertex, Particle::OPEN_END);
+                m_remnant = &event.Particles().back();
             }
         }
     }
@@ -365,20 +363,20 @@ void Cascade::Validate(Event &event) {
 
 void Cascade::Evolve(achilles::Event &event, Nucleus *nucleus,
                      [[maybe_unused]] const std::size_t &maxSteps) {
-	UpdateTracked(event);
-	if(!m_remnant) {
-		// If there's no remnant, that *might* be okay because the
-		// cascade just doesn't need to run in the first place
-		spdlog::debug("Cascade::Evolve(): No remnant particle found in event");
-		return;
-	}
+    UpdateTracked(event);
+    if(!m_remnant) {
+        // If there's no remnant, that *might* be okay because the
+        // cascade just doesn't need to run in the first place
+        spdlog::debug("Cascade::Evolve(): No remnant particle found in event");
+        return;
+    }
 
     // Run the cascade
     currentTime = 0;
     m_nucleus = nucleus;
     // The recoil the remnant already has from the primary vertex is paid for by the
     // spectral function; only recoil the cascade adds from here on is charged.
-    m_track_recoil = m_remnant!=nullptr;
+    m_track_recoil = m_remnant != nullptr;
     if(m_track_recoil) {
         m_recoil_paid = m_remnant->Momentum().Vec3();
         m_paid_Z = m_remnant->ID().NuclearZ();
@@ -386,17 +384,17 @@ void Cascade::Evolve(achilles::Event &event, Nucleus *nucleus,
     }
     InitializeIntegrator();
 
-	// Commented this block bc m_time_steps is never used -Hayden
-	/*vParticles& background=m_remnant->SubParts();
-    for(size_t i_prop=0;i_prop<m_propagating.size();i_prop++) {
-		Particle& prop=m_propagating[i_prop].get();
-        for(size_t i_bg=0;i_bg<background.size();i_bg++) {
-			Particle& bg=background[i_bg];
-            double closest = ClosestApproach(prop,bg);
-            spdlog::debug("Closest approach time({}, {}) = {}", prop, bg, closest);
-            if(closest > 0) { m_time_steps.push({closest, {i_prop, i_bg}}); }
-        }
-    }*/
+    // Commented this block bc m_time_steps is never used -Hayden
+    /*vParticles& background=m_remnant->SubParts();
+for(size_t i_prop=0;i_prop<m_propagating.size();i_prop++) {
+            Particle& prop=m_propagating[i_prop].get();
+    for(size_t i_bg=0;i_bg<background.size();i_bg++) {
+                    Particle& bg=background[i_bg];
+        double closest = ClosestApproach(prop,bg);
+        spdlog::debug("Closest approach time({}, {}) = {}", prop, bg, closest);
+        if(closest > 0) { m_time_steps.push({closest, {i_prop, i_bg}}); }
+    }
+}*/
 
     // while(!m_time_steps.empty()) {
     //     timeStep = m_time_steps.top().time - currentTime;
@@ -417,24 +415,23 @@ void Cascade::Evolve(achilles::Event &event, Nucleus *nucleus,
 
     for(std::size_t step = 0; step < maxSteps; ++step) {
         // Stop loop if no particles are propagating
-		UpdateTracked(event);
+        UpdateTracked(event);
         if(m_propagating.size() == 0) break;
 
         // Adapt time step
         AdaptiveStep(m_propagating, distance);
 
-		// Iterate with indices over the whole particles list;
-		// avoids concurrent vector modification issues
-        for(size_t i=0;i<event.Particles().size();i++) {
-			Particle& part=event.Particles()[i];
-			// Iterate only over propagating particles
-			if(!(part.isInFinalState()&&part.IsPropagating())) continue;
+        // Iterate with indices over the whole particles list;
+        // avoids concurrent vector modification issues
+        for(size_t i = 0; i < event.Particles().size(); i++) {
+            Particle &part = event.Particles()[i];
+            // Iterate only over propagating particles
+            if(!(part.isInFinalState() && part.IsPropagating())) continue;
 
             spdlog::trace("Kicked Particle: {}", part);
 
             // Attempt decay of unstable particles
-            if(!part.Info().IsStable() && Decay(event, part))
-				continue;
+            if(!part.Info().IsStable() && Decay(event, part)) continue;
 
             // Update formation zones
             if(part.InFormationZone() && !part.Info().IsPion()) {
@@ -442,11 +439,11 @@ void Cascade::Evolve(achilles::Event &event, Nucleus *nucleus,
                 continue;
             }
 
-            size_t hitIdx = algorithm(this,part,m_remnant->SubParts());
+            size_t hitIdx = algorithm(this, part, m_remnant->SubParts());
             if(hitIdx == SIZE_MAX) { continue; }
             spdlog::trace("Kicked = {}", part);
             spdlog::trace("Hit = {}", hitIdx);
-            FinalizeMomentum(event,part,hitIdx);
+            FinalizeMomentum(event, part, hitIdx);
         }
         // Updated the kicked list
         // NOTE: Needs to be here in case there are two interactions in the same time step
@@ -460,16 +457,16 @@ void Cascade::Evolve(achilles::Event &event, Nucleus *nucleus,
     Reset();
 }
 
-size_t Cascade::BaseAlgorithm(Particle& propagating,vParticles& background) {
+size_t Cascade::BaseAlgorithm(Particle &propagating, vParticles &background) {
     // Get allowed interactions
-    InteractionDistances dist2 = AllowedInteractions(propagating,background);
+    InteractionDistances dist2 = AllowedInteractions(propagating, background);
     if(dist2.size() == 0) { return SIZE_MAX; }
 
     // Get interaction
-    return Interacted(propagating,dist2);
+    return Interacted(propagating, dist2);
 }
 
-size_t Cascade::MFPAlgorithm(Particle&,vParticles&) {
+size_t Cascade::MFPAlgorithm(Particle &, vParticles &) {
     throw std::logic_error("Cascade: MFPAlgorithm is currently not working with pions");
     /*double step_prop = distance;
     Particle kickNuc = hadrons[idx];
@@ -478,10 +475,9 @@ size_t Cascade::MFPAlgorithm(Particle&,vParticles&) {
     return hitIdx;*/
 }
 
-void Cascade::AddIntegrator(Particle& part) {
+void Cascade::AddIntegrator(Particle &part) {
     // Only add if not already there
-    if(part.cascadeID()!=-1)
-		return;
+    if(part.cascadeID() != -1) return;
 
     // Otherwise setup integrator
     static constexpr double omega = 20;
@@ -508,32 +504,32 @@ void Cascade::AddIntegrator(Particle& part) {
         return numerator / denominator * p / p.P() + dpot_dp.rvector * p / p.P();
     };
 
-	/// Using this instead of integrators.size() in case integrators can be deleted,
-	/// which would cause ID conflicts
-	part.cascadeID()=last_id++;
+    /// Using this instead of integrators.size() in case integrators can be deleted,
+    /// which would cause ID conflicts
+    part.cascadeID() = last_id++;
 
     integrators[part.cascadeID()] =
         SymplecticIntegrator(part.Position(), part.Momentum().Vec3(), m_nucleus->GetPotential(),
                              dHamiltonian_dr, dHamiltonian_dp, omega);
 }
 
-void Cascade::Propagate(Particle& kickNuc) {
+void Cascade::Propagate(Particle &kickNuc) {
     if(m_potential_prop) {
-		int idx=kickNuc.cascadeID();
+        int idx = kickNuc.cascadeID();
         integrators[idx].Step<2>(timeStep);
         double energy = sqrt(pow(kickNuc.Info().Mass(), 2) + integrators[idx].P().P2());
         FourVector mom{integrators[idx].P(), energy};
         kickNuc.SetMomentum(mom);
         ThreeVector pos_old = kickNuc.Position();
         kickNuc.SetPosition(integrators[idx].Q());
-        ThreeVector& pos_new = kickNuc.Position();
+        ThreeVector &pos_new = kickNuc.Position();
         kickNuc.DistanceTraveled() += (pos_new - pos_old).Magnitude();
     } else {
         kickNuc.Propagate(timeStep);
     }
 }
 
-void Cascade::PropagateSpace(Particle& kickNuc, double step) {
+void Cascade::PropagateSpace(Particle &kickNuc, double step) {
     double beta = kickNuc.Beta().Magnitude();
     timeStep = step / beta;
     Propagate(kickNuc);
@@ -543,19 +539,19 @@ void Cascade::PropagateSpace(Particle& kickNuc, double step) {
 void Cascade::MeanFreePath(Event &event, Nucleus *nucleus, const std::size_t &maxSteps) {
     m_nucleus = nucleus;
 
-	m_propagating=event.PropagatingHadrons();
+    m_propagating = event.PropagatingHadrons();
     if(m_propagating.size() != 1) {
         throw std::runtime_error("MeanFreePath: only one particle should be kicked.");
     }
-    Particle& kickNuc_original = m_propagating[0].get();
-	Particle kickNuc=kickNuc_original;
+    Particle &kickNuc_original = m_propagating[0].get();
+    Particle kickNuc = kickNuc_original;
 
     // Initialize symplectic integrator
     AddIntegrator(kickNuc_original);
     if(m_potential_prop && m_nucleus->GetPotential()->Hamiltonian(
                                kickNuc.Momentum().P(), kickNuc.Position().P()) < Constant::mN) {
         kickNuc.Status() = ParticleStatus::captured;
-        kickNuc_original=kickNuc;
+        kickNuc_original = kickNuc;
         Reset();
         return;
     }
@@ -589,7 +585,7 @@ void Cascade::MeanFreePath(Event &event, Nucleus *nucleus, const std::size_t &ma
         }
         AdaptiveStep(m_propagating, distance);
         // Identify nearby particles which might interact
-        InteractionDistances nearby_particles = AllowedInteractions(kickNuc,m_remnant->SubParts());
+        InteractionDistances nearby_particles = AllowedInteractions(kickNuc, m_remnant->SubParts());
         if(nearby_particles.size() == 0) continue;
 
         // Did we hit?
@@ -600,7 +596,7 @@ void Cascade::MeanFreePath(Event &event, Nucleus *nucleus, const std::size_t &ma
         // Stop as soon as we hit anything
         if(FinalizeMomentum(event, kickNuc_original, hitIdx)) break;
     }
-    kickNuc_original=kickNuc;
+    kickNuc_original = kickNuc;
     Reset();
 }
 
@@ -609,13 +605,13 @@ void Cascade::MeanFreePath_NuWro(Event &, Nucleus *, const std::size_t &) {
     throw std::logic_error("Cascade: MFPAlgorithm is currently not working with pions");
     /*m_nucleus = nucleus;
 
-	m_propagating=event.PropagatingHadrons();
+        m_propagating=event.PropagatingHadrons();
     if(m_propagating.size() != 1) {
         std::runtime_error("MeanFreePath: only one particle should be kicked.");
     }
 
     Particle& kickNuc_original = m_propagating[0].get();
-	Particle kickNuc=kickNuc_original;
+        Particle kickNuc=kickNuc_original;
 
     // Initialize symplectic integrator
     AddIntegrator(kickNuc_original);
@@ -656,30 +652,29 @@ void Cascade::MeanFreePath_NuWro(Event &, Nucleus *, const std::size_t &) {
 
 // TODO: Rewrite to have the logic built into the Nucleus class
 void Cascade::Escaped(Event &event) {
-	// The remnant controls whether any energy needs to be paid (and how much).
-	// If there's no remnant remaining, all escaping particles are free.
-	if(!m_remnant) {
-		for(Particle& part:m_propagating)
-			part.Status()=ParticleStatus::final_state;
-		return;
-	}
-	// Otherwise, proceed with debt calculation; m_remnant is guaranteed not null
-    const double radius2 = pow(m_nucleus->Radius(),2);
+    // The remnant controls whether any energy needs to be paid (and how much).
+    // If there's no remnant remaining, all escaping particles are free.
+    if(!m_remnant) {
+        for(Particle &part : m_propagating) part.Status() = ParticleStatus::final_state;
+        return;
+    }
+    // Otherwise, proceed with debt calculation; m_remnant is guaranteed not null
+    const double radius2 = pow(m_nucleus->Radius(), 2);
 
-	std::vector<size_t> captured_idxs;
-	// Cannot iterate over m_propagating, or even Enhanced-For over Particles()
-	// because this loop may concurrently modify Particles()
-    for(size_t i=0;i<event.Particles().size();i++) {
-		Particle& part=event.Particles()[i];
-		// Restrict iteraction to *effectively* be over m_propagating
-		if(!(part.isInFinalState()&&part.IsPropagating())) continue;
+    std::vector<size_t> captured_idxs;
+    // Cannot iterate over m_propagating, or even Enhanced-For over Particles()
+    // because this loop may concurrently modify Particles()
+    for(size_t i = 0; i < event.Particles().size(); i++) {
+        Particle &part = event.Particles()[i];
+        // Restrict iteraction to *effectively* be over m_propagating
+        if(!(part.isInFinalState() && part.IsPropagating())) continue;
 
         if(part.Status() == ParticleStatus::external_test) {
-            if(pow(part.Position().Z(),2) < radius2) continue;
+            if(pow(part.Position().Z(), 2) < radius2) continue;
         }
         if(part.Position().Magnitude2() <= radius2) continue;
 
-        spdlog::debug("Particle Escaping: {}",part);
+        spdlog::debug("Particle Escaping: {}", part);
         // Resonances leave carrying their debt, and are never captured for inability to
         // pay: the remnant tracks nucleons, so absorbing a resonance would corrupt its
         // composition. They settle through their decay products, in Decay or Validate.
@@ -691,74 +686,74 @@ void Cascade::Escaped(Event &event) {
         // A nucleon must repay the nucleus what it took to get free. If it cannot afford
         // the separation energy plus the Fermi kinetic energy it was given, it stays bound.
         const bool owes = m_removal_debt.count(part.cascadeID()) > 0;
-        Particle after=part;
+        Particle after = part;
         if(PayRemovalEnergy(after)) {
             // Losing the removal energy at the surface is a physical step, so record it as
             // its own vertex. The remnant takes up the energy and momentum the nucleon gave
             // back, which is what makes the vertex balance.
             if(owes) {
-				after.Status() = ParticleStatus::final_state;
-				Particle remNew=*m_remnant;
-				remNew.Momentum()+=part.Momentum()-after.Momentum();
+                after.Status() = ParticleStatus::final_state;
+                Particle remNew = *m_remnant;
+                remNew.Momentum() += part.Momentum() - after.Momentum();
 
-				size_t escape_vertex=event.addVertex(EventVertex::StatusCode::escape,part.Position());
-				part.endVertex()=escape_vertex;
-				m_remnant->endVertex()=escape_vertex;
-				m_remnant->SubParts().clear();
+                size_t escape_vertex =
+                    event.addVertex(EventVertex::StatusCode::escape, part.Position());
+                part.endVertex() = escape_vertex;
+                m_remnant->endVertex() = escape_vertex;
+                m_remnant->SubParts().clear();
 
-				event.addParticle(after,escape_vertex,Particle::OPEN_END);
-				event.addParticle(remNew,escape_vertex,Particle::OPEN_END);
+                event.addParticle(after, escape_vertex, Particle::OPEN_END);
+                event.addParticle(remNew, escape_vertex, Particle::OPEN_END);
 
-				// Event has been modified
-				UpdateTracked(event);
+                // Event has been modified
+                UpdateTracked(event);
             } else
-				part.Status()=ParticleStatus::final_state;
+                part.Status() = ParticleStatus::final_state;
         } else {
             // It cannot pay, so it rejoins the bound pool and owes nothing after all.
             m_removal_debt.erase(part.cascadeID());
-            part.Status()=ParticleStatus::captured;
-			captured_idxs.push_back(i);
+            part.Status() = ParticleStatus::captured;
+            captured_idxs.push_back(i);
         }
     }
 
-	// Now, any particles labeled "captured" need to be reabsorbed
+    // Now, any particles labeled "captured" need to be reabsorbed
 
-	if(captured_idxs.empty())
-		return;
+    if(captured_idxs.empty()) return;
 
-	// Create interaction and new remnant particle
-	size_t vertex=event.addVertex(EventVertex::StatusCode::capture,m_remnant->Position());
-	vParticles remNew_sub=m_remnant->SubParts();
-	FourVector p_rem=m_remnant->Momentum();
+    // Create interaction and new remnant particle
+    size_t vertex = event.addVertex(EventVertex::StatusCode::capture, m_remnant->Position());
+    vParticles remNew_sub = m_remnant->SubParts();
+    FourVector p_rem = m_remnant->Momentum();
 
-	// Old remnant is now "dead", can free up memory from composite
-	m_remnant->SubParts().clear();
-	m_remnant->endVertex()=vertex;
+    // Old remnant is now "dead", can free up memory from composite
+    m_remnant->SubParts().clear();
+    m_remnant->endVertex() = vertex;
 
-	// Capture all particles and add them to the new remnant
-	for(const size_t& idx:captured_idxs) {
-		Particle& part=event.Particles()[idx];
-		part.endVertex()=vertex;
-		remNew_sub.push_back(part);
-		p_rem+=part.Momentum();
-	}
+    // Capture all particles and add them to the new remnant
+    for(const size_t &idx : captured_idxs) {
+        Particle &part = event.Particles()[idx];
+        part.endVertex() = vertex;
+        remNew_sub.push_back(part);
+        p_rem += part.Momentum();
+    }
 
-	// Add new remnant to the event
-	event.addParticle(Particle::NuclearRemnant(remNew_sub,m_remnant->Status(),p_rem,m_remnant->Position()),
-			vertex,Particle::OPEN_END);
+    // Add new remnant to the event
+    event.addParticle(
+        Particle::NuclearRemnant(remNew_sub, m_remnant->Status(), p_rem, m_remnant->Position()),
+        vertex, Particle::OPEN_END);
 
-	// Event has now been changed
-	UpdateTracked(event);
+    // Event has now been changed
+    UpdateTracked(event);
 }
 
 /// Convert a time step in [fm] to [1/MeV].
 /// timeStep = distance / max("betas of all kicked particles") / hbarc
-void Cascade::AdaptiveStep(const refParticles& propagating, const double &stepDistance) noexcept {
-    double beta=0.,beta_max=0.;
-    for(const Particle& part:propagating) {
-		beta=part.Beta().Magnitude();
-        if(beta>beta_max)
-			beta_max=beta;
+void Cascade::AdaptiveStep(const refParticles &propagating, const double &stepDistance) noexcept {
+    double beta = 0., beta_max = 0.;
+    for(const Particle &part : propagating) {
+        beta = part.Beta().Magnitude();
+        if(beta > beta_max) beta_max = beta;
     }
 
     timeStep = stepDistance / beta_max;
@@ -799,7 +794,8 @@ const ThreeVector Cascade::Project(const ThreeVector &position, const ThreeVecto
 ///      x---->  |
 ///      |       |   B
 ///  C   |       |
-const InteractionDistances Cascade::AllowedInteractions(Particle& prop,const vParticles& background) noexcept {
+const InteractionDistances Cascade::AllowedInteractions(Particle &prop,
+                                                        const vParticles &background) noexcept {
     InteractionDistances results;
 
     // Build planes
@@ -847,18 +843,17 @@ const InteractionDistances Cascade::AllowedInteractions(Particle& prop,const vPa
     return false;
 }*/
 
-double Cascade::GetXSec(Particle& kicked,size_t rem_idx) const {
+double Cascade::GetXSec(Particle &kicked, size_t rem_idx) const {
     // TODO: Clean this up so we don't have to calculate the cross section multiple times
     // TODO: Handle the in-medium effects for different processes
-    double fact = InMediumCorrection(kicked,m_remnant->SubParts()[rem_idx]);
-    return m_interactions.TotalCrossSection(kicked,m_remnant,rem_idx,m_nucleus) * fact;
+    double fact = InMediumCorrection(kicked, m_remnant->SubParts()[rem_idx]);
+    return m_interactions.TotalCrossSection(kicked, m_remnant, rem_idx, m_nucleus) * fact;
 }
 
 /// Decide whether or not an interaction occured.
 /// The total probability is normalized to the cross section "sigma" when
 /// integrated over the plane.
-std::size_t Cascade::Interacted(Particle& kicked,
-                                const InteractionDistances &dists) noexcept {
+std::size_t Cascade::Interacted(Particle &kicked, const InteractionDistances &dists) noexcept {
     for(auto dist : dists) {
         // Cross section in mb
         const double xsec = GetXSec(kicked, dist.first);
@@ -873,15 +868,17 @@ std::size_t Cascade::Interacted(Particle& kicked,
     return SIZE_MAX;
 }
 
-bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) noexcept {
-	// While building the cascade, particle2 can move between the remnant
-	// and the actual history; using a pointer allows it to be easily located
-	// again after moving it
-	Particle* particle2=&m_remnant->SubParts()[rem_idx];
+bool Cascade::FinalizeMomentum(Event &event, Particle &particle1, size_t rem_idx) noexcept {
+    // While building the cascade, particle2 can move between the remnant
+    // and the actual history; using a pointer allows it to be easily located
+    // again after moving it
+    Particle *particle2 = &m_remnant->SubParts()[rem_idx];
 
     // NOTE: No need to deal with in-medium effects since they are just an overall scaling
-    InteractionResults modes = m_interactions.CrossSection(particle1,m_remnant,rem_idx,m_nucleus);
-    InteractionResult mode = m_interactions.SelectChannel(modes, Random::Instance().Uniform(0.0, 1.0));
+    InteractionResults modes =
+        m_interactions.CrossSection(particle1, m_remnant, rem_idx, m_nucleus);
+    InteractionResult mode =
+        m_interactions.SelectChannel(modes, Random::Instance().Uniform(0.0, 1.0));
 
     spdlog::debug("Selected Mode: {}, {} -> {}", particle1.ID(), particle2->ID(),
                   fmt::join(mode.particles, ","));
@@ -890,7 +887,7 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
         m_interactions.GenerateMomentum(particle1, *particle2, mode.particles, Random::Instance());
 
     spdlog::debug("Outgoing particles:");
-    for(const Particle& part : particles_out) spdlog::debug("- {}", part);
+    for(const Particle &part : particles_out) spdlog::debug("- {}", part);
 
     // Check for Pauli Blocking
     bool hit = true;
@@ -901,7 +898,7 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
     // if(particle1.Info().IsPion() || particle2.Info().IsPion()) pionIS = true;
 
     if(m_nucleus->ID() != PID::hydrogen() && m_nucleus->ID() != PID::free_neutron()) {
-        for(const Particle& part : particles_out) {
+        for(const Particle &part : particles_out) {
             hit &= !PauliBlocking(part);
             // Are there any mesons in the final state?
             // if(!part.Info().IsBaryon()) baryonFS = false;
@@ -930,20 +927,20 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
     }*/
 
     if(!hit) {
-		// Reject interaction and return if Pauli blocked
-	    for(Particle& part : m_remnant->SubParts()) {
-	        if(part.Status() == ParticleStatus::absorption_partner)
-	            part.Status() = ParticleStatus::background;
-	    }
-		return false;
-	}
+        // Reject interaction and return if Pauli blocked
+        for(Particle &part : m_remnant->SubParts()) {
+            if(part.Status() == ParticleStatus::absorption_partner)
+                part.Status() = ParticleStatus::background;
+        }
+        return false;
+    }
 
     // Collect the removal debts this vertex passes on, before any status is rewritten below.
     // A participant already out of the bound pool forwards what it owed; one still in the
     // background opens a new debt for the nucleon the nucleus is about to lose.
     std::vector<RemovalDebt> debts;
-	// "consumed" represents indices within the remnant's sublist,
-	// of particles which need to be freed so they can interact.
+    // "consumed" represents indices within the remnant's sublist,
+    // of particles which need to be freed so they can interact.
     std::set<size_t> consumed;
     auto forward = [&](int id) {
         if(auto it = m_removal_debt.find(id); it != m_removal_debt.end()) {
@@ -952,16 +949,16 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
         }
     };
     auto open = [&](size_t idx) {
-		Particle& part=m_remnant->SubParts()[idx];
+        Particle &part = m_remnant->SubParts()[idx];
         debts.push_back({part.Momentum().E() - part.Info().Mass(), part.ID() == PID::proton()});
         consumed.insert(idx);
     };
     forward(particle1.cascadeID());
     forward(particle2->cascadeID());
-	// Updating from previous if statements:
-	// particle1 is never background, particle2 is always background
+    // Updating from previous if statements:
+    // particle1 is never background, particle2 is always background
     open(rem_idx);
-    for(size_t i=0;i<m_remnant->SubParts().size();i++) {
+    for(size_t i = 0; i < m_remnant->SubParts().size(); i++) {
         if(m_remnant->SubParts()[i].Status() == ParticleStatus::absorption_partner) open(i);
     }
 
@@ -969,57 +966,58 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
     // vertex balances: projectile + remnant_in -> products + remnant_out. Absorption
     // partners are consumed the same way, which is what makes those vertices conserve.
     // `consumed` was filled above, before the statuses below were rewritten.
-    //const bool threaded = static_cast<size_t>(m_remnant->ID().NuclearA()) > consumed.size();
-    //if(threaded) {
+    // const bool threaded = static_cast<size_t>(m_remnant->ID().NuclearA()) > consumed.size();
+    // if(threaded) {
 
-	FourVector p_rem=m_remnant->Momentum();
-	vParticles remNew_sub;
-	remNew_sub.reserve(m_remnant->SubParts().size()-consumed.size());
+    FourVector p_rem = m_remnant->Momentum();
+    vParticles remNew_sub;
+    remNew_sub.reserve(m_remnant->SubParts().size() - consumed.size());
 
-	// Interaction for separating all consumed nucleons from the remnant
-	size_t vertex_split_rem=event.addVertex(EventVertex::StatusCode::split,m_remnant->Position());
+    // Interaction for separating all consumed nucleons from the remnant
+    size_t vertex_split_rem =
+        event.addVertex(EventVertex::StatusCode::cascade_split, m_remnant->Position());
 
-	// The actual hit is now treated as a separate interaction -Hayden
+    // The actual hit is now treated as a separate interaction -Hayden
     // TODO: What do we use for the position? (How about average positions?)
     ThreeVector average_position = (particle1.Position() + particle2->Position()) / 2.0;
-	size_t vertex_hit=event.addVertex(EventVertex::StatusCode::cascade,average_position);
+    size_t vertex_hit = event.addVertex(EventVertex::StatusCode::cascade_hit, average_position);
     particle1.Status() = ParticleStatus::cascade;
     particle1.endVertex() = vertex_hit;
 
-	for(size_t i=0;i<m_remnant->SubParts().size();i++) {
-		auto it=std::find(consumed.begin(),consumed.end(),i);
-		if(it==consumed.end()) {
-			// Particle stays in background => move to new remnant
-			remNew_sub.push_back(m_remnant->SubParts()[i]);
-		} else {
-			// Particle is interactable => move to free state
-			event.addParticle(m_remnant->SubParts()[i],vertex_split_rem,vertex_hit);
-			p_rem-=m_remnant->SubParts()[i].Momentum();
-		}
-	}
-	m_remnant->endVertex()=vertex_split_rem;
-	// Sublist in previous remnant is now "dead"
-	m_remnant->SubParts().clear();
-	if(!remNew_sub.empty()) {
-		// Create new remnant containing remaining background nucleons
-		event.addParticle(Particle::NuclearRemnant(remNew_sub,m_remnant->Status(),p_rem,m_remnant->Position()),
-			vertex_split_rem,Particle::OPEN_END);
-		// Particle that was just added is the new remnant
-		m_remnant=&event.Particles().back();
-	} else {
-		// Remnant has been fully dissolved
-		m_remnant=nullptr;
-	}
+    for(size_t i = 0; i < m_remnant->SubParts().size(); i++) {
+        auto it = std::find(consumed.begin(), consumed.end(), i);
+        if(it == consumed.end()) {
+            // Particle stays in background => move to new remnant
+            remNew_sub.push_back(m_remnant->SubParts()[i]);
+        } else {
+            // Particle is interactable => move to free state
+            event.addParticle(m_remnant->SubParts()[i], vertex_split_rem, vertex_hit);
+            p_rem -= m_remnant->SubParts()[i].Momentum();
+        }
+    }
+    m_remnant->endVertex() = vertex_split_rem;
+    // Sublist in previous remnant is now "dead"
+    m_remnant->SubParts().clear();
+    if(!remNew_sub.empty()) {
+        // Create new remnant containing remaining background nucleons
+        event.addParticle(
+            Particle::NuclearRemnant(remNew_sub, m_remnant->Status(), p_rem, m_remnant->Position()),
+            vertex_split_rem, Particle::OPEN_END);
+        // Particle that was just added is the new remnant
+        m_remnant = &event.Particles().back();
+    } else {
+        // Remnant has been fully dissolved
+        m_remnant = nullptr;
+    }
     //}
 
     // Ensure outgoing particles are propagating and add to list of particles in event
     // and assign formation zone
     size_t idebt = 0;
-    for(Particle& part : particles_out) {
+    for(Particle &part : particles_out) {
         part.Status() = ParticleStatus::propagating;
-        if(part.Info().IsNucleon())
-            part.SetFormationZone(particle1.Momentum(), part.Momentum());
-        event.addParticle(part,vertex_hit,Particle::OPEN_END);
+        if(part.Info().IsNucleon()) part.SetFormationZone(particle1.Momentum(), part.Momentum());
+        event.addParticle(part, vertex_hit, Particle::OPEN_END);
         // Baryon number is conserved, so there is always a baryon for every debt.
         if(part.Info().IsBaryon() && idebt < debts.size())
             m_removal_debt[part.cascadeID()] = debts[idebt++];
@@ -1035,9 +1033,9 @@ bool Cascade::FinalizeMomentum(Event& event,Particle& particle1,size_t rem_idx) 
         // }
     }
 
-	// Event has been modified
-	UpdateTracked(event);
-	return true;
+    // Event has been modified
+    UpdateTracked(event);
+    return true;
 }
 
 // TODO: Rewrite to have most of the logic built into the Nucleus class?
@@ -1053,11 +1051,11 @@ double Cascade::InMediumCorrection(const Particle &particle1, const Particle &pa
 
     if(!particle1.Info().IsNucleon() || !particle2.Info().IsNucleon()) return 1;
 
-    const FourVector& p1 = particle1.Momentum();
-    const FourVector& p2 = particle2.Momentum();
+    const FourVector &p1 = particle1.Momentum();
+    const FourVector &p2 = particle2.Momentum();
     double mass = particle1.Info().Mass();
-    const ThreeVector& pos_p1 = particle1.Position();
-    const ThreeVector& pos_p2 = particle2.Position();
+    const ThreeVector &pos_p1 = particle1.Position();
+    const ThreeVector &pos_p2 = particle2.Position();
     double position1 = pos_p1.Magnitude();
     double position2 = pos_p2.Magnitude();
     double position3 = (pos_p1 + pos_p2).Magnitude();
@@ -1065,7 +1063,7 @@ double Cascade::InMediumCorrection(const Particle &particle1, const Particle &pa
                                                                position3);
 }
 
-bool Cascade::Decay(Event& event,Particle& part) {
+bool Cascade::Decay(Event &event, Particle &part) {
     double beta = part.Beta().Magnitude();
     double gamma = 1. / sqrt(1. - beta * beta);
     double lifetime = gamma * Constant::HBARC / part.Info().Width();
@@ -1077,9 +1075,9 @@ bool Cascade::Decay(Event& event,Particle& part) {
         const double mpi =
             (2 * ParticleInfo(PID::pionp()).Mass() + ParticleInfo(PID::pion0()).Mass()) / 3 / 1_GeV;
 
-        double running_width = resonance::GetEffectiveWidth(part.Info().ID(),
-                                                          part.Momentum().M() / 1_GeV, mpi, mn, 1) *
-                             1_GeV;
+        double running_width = resonance::GetEffectiveWidth(
+                                   part.Info().ID(), part.Momentum().M() / 1_GeV, mpi, mn, 1) *
+                               1_GeV;
         double running_lifetime = gamma * Constant::HBARC / running_width;
 
         spdlog::debug("Delta minv = {}, mass = {}, fixed width = {}", part.Momentum().M(),
@@ -1099,7 +1097,7 @@ bool Cascade::Decay(Event& event,Particle& part) {
     // Look up in decay handler
     vParticles particles_out = m_decays.Decay(part);
 
-    for(const Particle& out : particles_out) {
+    for(const Particle &out : particles_out) {
         if(PauliBlocking(out)) return false;
         if(std::isnan(out.Momentum()[0])) {
             spdlog::error("Nan momentum in decay");
@@ -1108,28 +1106,26 @@ bool Cascade::Decay(Event& event,Particle& part) {
         }
     }
 
-	// From this point on, assume the decay IS happening
-	// (so editing the event is now allowed)
-	size_t decay_vertex=event.addVertex(EventVertex::StatusCode::decay,part.Position());
+    // From this point on, assume the decay IS happening
+    // (so editing the event is now allowed)
+    size_t decay_vertex = event.addVertex(EventVertex::StatusCode::decay, part.Position());
 
     part.Status() = ParticleStatus::decayed;
-	part.endVertex()=decay_vertex;
+    part.endVertex() = decay_vertex;
 
     // Add decay results to the event as new propagating hadrons
     std::vector<Particle> final;
-	for(Particle& out : particles_out) {
-		out.Status() = ParticleStatus::propagating;
-		out.SetFormationZone(out.Momentum(), part.Momentum());
-		// The baryon inherits whatever the resonance owed; mesons owe nothing.
-		// Edit by Hayden: This simply means that the integrator/debt ID is
-		// now carried by the decayed baryon.
-		if(out.Info().IsBaryon()) {
-			out.cascadeID()=part.cascadeID();
-		}
-		event.addParticle(out,decay_vertex,Particle::OPEN_END);
-	}
+    for(Particle &out : particles_out) {
+        out.Status() = ParticleStatus::propagating;
+        out.SetFormationZone(out.Momentum(), part.Momentum());
+        // The baryon inherits whatever the resonance owed; mesons owe nothing.
+        // Edit by Hayden: This simply means that the integrator/debt ID is
+        // now carried by the decayed baryon.
+        if(out.Info().IsBaryon()) { out.cascadeID() = part.cascadeID(); }
+        event.addParticle(out, decay_vertex, Particle::OPEN_END);
+    }
 
-	// Potentially new propagating particles
-	UpdateTracked(event);
+    // Potentially new propagating particles
+    UpdateTracked(event);
     return true;
 }

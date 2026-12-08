@@ -20,12 +20,13 @@
 
 namespace achilles {
 
-Channel<std::vector<FourVector>> BuildChannelTest(const YAML::Node &node, std::shared_ptr<Beam> beam);
+Channel<std::vector<FourVector>> BuildChannelTest(const YAML::Node &node,
+                                                  std::shared_ptr<Beam> beam);
 
 template <typename T>
 Channel<Event> BuildChannel(NuclearModel *model, const ProcessInfo &info,
-                                 std::shared_ptr<Beam> beam, PID nuc_id,
-                                 std::optional<double> gauge_boson_mass = std::nullopt) {
+                            std::shared_ptr<Beam> beam, PID nuc_id,
+                            std::optional<double> gauge_boson_mass = std::nullopt) {
     Channel<Event> channel;
     channel.mapping = PSBuilder(info)
                           .Beam(beam)
@@ -39,8 +40,8 @@ Channel<Event> BuildChannel(NuclearModel *model, const ProcessInfo &info,
 
 #ifdef ACHILLES_SHERPA_INTERFACE
 Channel<Event> BuildGenChannel(NuclearModel *model, const ProcessInfo &info,
-                                    std::shared_ptr<Beam> beam,
-                                    std::unique_ptr<PHASIC::Channels> final_state, PID nuc_id);
+                               std::shared_ptr<Beam> beam,
+                               std::unique_ptr<PHASIC::Channels> final_state, PID nuc_id);
 #endif
 
 } // namespace achilles

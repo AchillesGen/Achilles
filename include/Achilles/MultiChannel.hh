@@ -106,10 +106,10 @@ class MultiChannel {
     MultiChannelParams &Parameters() { return params; }
 
     // Optimization and event generation
-    template <typename T> void operator()(Integrand<T> &, T&);
-    template <typename T> void Optimize(Integrand<T> &, T&);
-    template <typename T> void GeneratePoint(Integrand<T> &, T&);
-    template <typename T> double GenerateWeight(Integrand<T> &, const T&);
+    template <typename T> void operator()(Integrand<T> &, T &);
+    template <typename T> void Optimize(Integrand<T> &, T &);
+    template <typename T> void GeneratePoint(Integrand<T> &, T &);
+    template <typename T> double GenerateWeight(Integrand<T> &, const T &);
 
     // Getting results
     bool HasResults() const { return summary.results.size() != 0; }
@@ -149,7 +149,7 @@ class MultiChannel {
     UnitsEnum m_units = UnitsEnum::nb;
 };
 
-template <typename T> void achilles::MultiChannel::operator()(Integrand<T>& func, T& point) {
+template <typename T> void achilles::MultiChannel::operator()(Integrand<T> &func, T &point) {
     size_t nchannels = channel_weights.size();
     std::vector<double> rans(ndims);
     std::vector<double> densities(nchannels);
@@ -189,8 +189,7 @@ template <typename T> void achilles::MultiChannel::operator()(Integrand<T>& func
     }
 }
 
-template <typename T> void achilles::MultiChannel::GeneratePoint(Integrand<T>& func, T& point) {
-
+template <typename T> void achilles::MultiChannel::GeneratePoint(Integrand<T> &func, T &point) {
     // Generate needed random numbers
     std::vector<double> rans(ndims);
     Random::Instance().Generate(rans);
@@ -203,16 +202,16 @@ template <typename T> void achilles::MultiChannel::GeneratePoint(Integrand<T>& f
 }
 
 template <typename T>
-double achilles::MultiChannel::GenerateWeight(Integrand<T> &func, const T& point) {
+double achilles::MultiChannel::GenerateWeight(Integrand<T> &func, const T &point) {
     size_t nchannels = channel_weights.size();
     std::vector<double> densities(nchannels);
     return func.GenerateWeight(channel_weights, point, densities);
 }
 
-template <typename T> void achilles::MultiChannel::Optimize(Integrand<T> &func, T& point) {
+template <typename T> void achilles::MultiChannel::Optimize(Integrand<T> &func, T &point) {
     double rel_err = lim::max();
     while(NeedsOptimization(rel_err)) {
-        (*this)(func,point);
+        (*this)(func, point);
         StatsData current = summary.results.back();
         rel_err = current.Error() / std::abs(current.Mean());
 

@@ -102,13 +102,13 @@ void achilles::Precomputed::RunCascade::RunAll() {
 }
 
 void achilles::Precomputed::RunCascade::Run(Event &event) {
-    cascade.Evolve(event,&(*event.CurrentNucleus()));
+    cascade.Evolve(event, &(*event.CurrentNucleus()));
     std::vector<Particle> init_part, final_part;
-    for(const Particle* part : event.allParticles()) {
+    for(const Particle *part : event.allParticles()) {
         if(part->IsFinal()) final_part.push_back(*part);
         if(part->IsInitial()) init_part.push_back(*part);
     }
     event.AddVertex(init_part[0].Position(), init_part, final_part,
-                              EventVertex::StatusCode::primary);
+                    EventVertex::StatusCode::primary);
     writer->Write(event);
 }

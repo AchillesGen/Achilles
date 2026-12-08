@@ -25,8 +25,8 @@ class FinalStateMapper : public Mapper<Event> {
   public:
     FinalStateMapper(size_t _nout) : nout{std::move(_nout)} {}
 
-    void GeneratePoint(Event&, const std::vector<double> &) override = 0;
-    double GenerateWeight(const Event&, std::vector<double> &) override = 0;
+    void GeneratePoint(Event &, const std::vector<double> &) override = 0;
+    double GenerateWeight(const Event &, std::vector<double> &) override = 0;
     size_t NDims() const override { return 3 * nout - 4; }
     static std::string Name() { return "Final State"; }
 
@@ -47,8 +47,8 @@ class TwoBodyMapper : public FinalStateMapper,
         return std::make_unique<TwoBodyMapper>(m);
     }
 
-    void GeneratePoint(Event&, const std::vector<double> &) override;
-    double GenerateWeight(const Event&, std::vector<double> &) override;
+    void GeneratePoint(Event &, const std::vector<double> &) override;
+    double GenerateWeight(const Event &, std::vector<double> &) override;
 
   private:
     const double s2, s3;
@@ -70,8 +70,8 @@ class ThreeBodyMapper : public FinalStateMapper,
         return std::make_unique<ThreeBodyMapper>(m);
     }
 
-    void GeneratePoint(Event&, const std::vector<double> &) override;
-    double GenerateWeight(const Event&, std::vector<double> &) override;
+    void GeneratePoint(Event &, const std::vector<double> &) override;
+    double GenerateWeight(const Event &, std::vector<double> &) override;
     double MassivePropagatorMomenta(double mass, double width, double smin, double smax,
                                     double ran);
     void Isotropic2Momenta(FourVector p, double s1_, double s2_, FourVector &p1, FourVector &p2,
@@ -107,8 +107,8 @@ class SherpaMapper : public FinalStateMapper {
     SherpaMapper(size_t _nout, Mapper_ptr<std::vector<ATOOLS::Vec4D>> _mapper)
         : FinalStateMapper(_nout), sherpa_mapper{std::move(_mapper)} {}
 
-    void GeneratePoint(Event&, const std::vector<double> &) override;
-    double GenerateWeight(const Event&, std::vector<double> &) override;
+    void GeneratePoint(Event &, const std::vector<double> &) override;
+    double GenerateWeight(const Event &, std::vector<double> &) override;
     // size_t NDims() const override { return sherpa_mapper -> NDims(); }
 
   private:

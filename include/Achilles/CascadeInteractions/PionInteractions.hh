@@ -35,7 +35,8 @@ class PionInteraction : public Interaction, RegistrableInteraction<PionInteracti
     // List off all InitialStates
     std::vector<std::pair<PID, PID>> InitialStates() const override;
 
-    InteractionResults CrossSection(const Particle&,Particle*,size_t,const Nucleus*) const override;
+    InteractionResults CrossSection(const Particle &, Particle *, size_t,
+                                    const Nucleus *) const override;
 
     std::vector<Particle> GenerateMomentum(const Particle &part1, const Particle &part2,
                                            const std::vector<PID> &out_pids,

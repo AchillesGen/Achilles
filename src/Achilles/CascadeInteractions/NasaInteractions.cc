@@ -8,9 +8,9 @@
 
 using namespace achilles;
 
-InteractionResults NasaInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus*) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
+InteractionResults NasaInteraction::CrossSection(const Particle &kicked, Particle *remnant,
+                                                 size_t rem_idx, const Nucleus *) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
 
     bool samePID = kicked.ID() == hit.ID();
     FourVector p1Lab = kicked.Momentum(), p2Lab = hit.Momentum();

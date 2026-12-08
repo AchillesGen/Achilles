@@ -90,7 +90,7 @@ TEST_CASE("Handles events correctly", "[Process]") {
         const MockEvent event{};
         REQUIRE_CALL(event, Momentum()).TIMES(1).RETURN(momentum);
 
-        auto qvec = process.ExtractQ(event);
+        auto qvec = event.ExtractQ();
         CHECK_THAT(qvec, FourVectorApprox(expected));
     }
 

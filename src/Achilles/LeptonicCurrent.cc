@@ -16,17 +16,16 @@ void LeptonicCurrent::Initialize(const ProcessInfo &process) {
     using namespace achilles::Constant;
     const std::complex<double> i(0, 1);
     // Determine process
-    bool init_neutrino = ParticleInfo(process.m_leptonic.first).IsNeutrino();
-    bool neutral_current = NeutralCurrent(process.m_leptonic.first, process.m_leptonic.second[0]);
-    bool charged_current =
-        ChargedCurrent(init_neutrino, process.m_leptonic.first, process.m_leptonic.second[0]);
+    bool init_neutrino = ParticleInfo(process.Beam()).IsNeutrino();
+    bool neutral_current = NeutralCurrent(process.Beam(), process.m_outgoing[0]);
+    bool charged_current = ChargedCurrent(init_neutrino, process.Beam(), process.m_outgoing[0]);
     if(!neutral_current && !charged_current)
         throw std::runtime_error("HardScattering: Invalid process");
 
     // TODO: Define couplings correctly
     if(charged_current) {
-        pid = init_neutrino ? (process.m_leptonic.first.AsInt() < 0 ? 24 : -24)
-                            : (process.m_leptonic.first.AsInt() < 0 ? -24 : 24);
+        pid = init_neutrino ? (process.Beam().AsInt() < 0 ? 24 : -24)
+                            : (process.Beam().AsInt() < 0 ? -24 : 24);
         coupl_right = 0;
         coupl_left = ee * i / (sw * sqrt(2));
         mass = Constant::MW;
@@ -44,7 +43,7 @@ void LeptonicCurrent::Initialize(const ProcessInfo &process) {
             pid = 22;
         }
     }
-    anti = process.m_leptonic.first.AsInt() < 0;
+    anti = process.Beam().AsInt() < 0;
 }
 
 bool LeptonicCurrent::NeutralCurrent(achilles::PID initial, achilles::PID final) const {

@@ -148,7 +148,7 @@ class Cascade {
     ///@param particles: The list of particles inside the nucleus
     ///@param energyTransfer: The energy transfered to the nucleon during the kick
     ///@param sigma: An array representing the cross-section for different kicked nucleons
-    //void Kick(Event &, const FourVector &, const std::array<double, 2> &);
+    // void Kick(Event &, const FourVector &, const std::array<double, 2> &);
 
     /// Reset the cascade internal variables for the next cascade
     void Reset();
@@ -171,7 +171,7 @@ class Cascade {
     /// the background. This is done according to the NuWro algorithm.
     ///@param nucleus: The nucleus to evolve according to the NuWro method of cascade
     ///@param maxSteps: The maximum steps to take in the particle evolution
-    //void NuWro(Event &, Nucleus *, const std::size_t &maxSteps = cMaxSteps);
+    // void NuWro(Event &, Nucleus *, const std::size_t &maxSteps = cMaxSteps);
 
     /// Simulate evolution of a kicked particle until it interacts for the
     /// first time with another particle, accumulating the total distance
@@ -183,34 +183,34 @@ class Cascade {
   private:
     // Functions
     std::size_t GetInter(vParticles &, const Particle &, double &stepDistance);
-    void AdaptiveStep(const refParticles&, const double &) noexcept;
+    void AdaptiveStep(const refParticles &, const double &) noexcept;
     bool BetweenPlanes(const ThreeVector &, const ThreeVector &, const ThreeVector &,
                        double) const noexcept;
     const ThreeVector Project(const ThreeVector &, const ThreeVector &,
                               const ThreeVector &) const noexcept;
-    const InteractionDistances AllowedInteractions(Particle&,const vParticles&) noexcept;
-    double GetXSec(Particle&,size_t) const;
-    std::size_t Interacted(Particle&, const InteractionDistances &) noexcept;
+    const InteractionDistances AllowedInteractions(Particle &, const vParticles &) noexcept;
+    double GetXSec(Particle &, size_t) const;
+    std::size_t Interacted(Particle &, const InteractionDistances &) noexcept;
     void Escaped(Event &);
-	/// Returns true if the hit took place, false otherwise
-    bool FinalizeMomentum(Event&,Particle&,size_t) noexcept;
+    /// Returns true if the hit took place, false otherwise
+    bool FinalizeMomentum(Event &, Particle &, size_t) noexcept;
     bool PauliBlocking(const Particle &) const noexcept;
-    //bool Absorption(Event &, Particle &, Particle &) noexcept;
-    void AddIntegrator(Particle&);
-    void Propagate(Particle&);
-    void PropagateSpace(Particle&, double);
+    // bool Absorption(Event &, Particle &, Particle &) noexcept;
+    void AddIntegrator(Particle &);
+    void Propagate(Particle &);
+    void PropagateSpace(Particle &, double);
     void InitializeIntegrator();
     void UpdateKicked();
-	/// Updates m_propagating and m_remnant to match the current state of the given event.
-	/// No longer needed for keeping refs alive, but still required when the final state changes.
-	void UpdateTracked(Event&);
+    /// Updates m_propagating and m_remnant to match the current state of the given event.
+    /// No longer needed for keeping refs alive, but still required when the final state changes.
+    void UpdateTracked(Event &);
     void Validate(Event &);
-    size_t BaseAlgorithm(Particle&,vParticles&);
-    size_t MFPAlgorithm(Particle&,vParticles&);
+    size_t BaseAlgorithm(Particle &, vParticles &);
+    size_t MFPAlgorithm(Particle &, vParticles &);
     double InMediumCorrection(const Particle &, const Particle &) const;
-    //void PropagateAll(vParticles &, double) const;
-    //bool HasInteraction(Particle&,Particle&) const;
-    bool Decay(Event&,Particle&);
+    // void PropagateAll(vParticles &, double) const;
+    // bool HasInteraction(Particle&,Particle&) const;
+    bool Decay(Event &, Particle &);
 
     /// Removal energy a propagating baryon owes the nucleus if it leaves. Opened when the
     /// cascade takes a nucleon out of the background pool, inherited through interactions
@@ -221,16 +221,16 @@ class Cascade {
     };
     /// Keyed by index into Event::Hadrons(); absent means nothing is owed. Indices are
     /// stable because Hadrons() is only ever appended to.
-    std::map<int,RemovalDebt> m_removal_debt;
+    std::map<int, RemovalDebt> m_removal_debt;
 
     /// Move any debt on `from` to `to`, leaving `from` clear.
-    void TransferDebt(int,int);
+    void TransferDebt(int, int);
     /// Subtract the removal energy owed by the particle at `idx`, rescaling it on shell.
     /// Returns false, leaving the particle untouched, if it cannot pay.
     /// The debit is the separation energy plus the Fermi kinetic energy, plus the change in
     /// the remnant's recoil kinetic energy since the last settlement: S is defined for a
     /// residue at rest, so a residue left moving costs that much more to leave behind.
-    bool PayRemovalEnergy(Particle&);
+    bool PayRemovalEnergy(Particle &);
 
     /// Lab kinetic energy a remnant of invariant mass `mass` has at momentum `mom`.
     static double RecoilKinetic(double mass, const ThreeVector &mom) {
@@ -254,21 +254,21 @@ class Cascade {
     InteractionHandler m_interactions{};
     DecayHandler m_decays;
     std::function<double(double, double)> probability;
-    std::function<size_t(Cascade*, Particle&, vParticles&)> algorithm;
+    std::function<size_t(Cascade *, Particle &, vParticles &)> algorithm;
     Nucleus *m_nucleus;
     InMedium m_medium;
     bool m_potential_prop;
-	/// Used for counting Cascade IDs (used as keys in the `integrators` object)
-	int last_id=0;
+    /// Used for counting Cascade IDs (used as keys in the `integrators` object)
+    int last_id = 0;
     std::map<int, SymplecticIntegrator> integrators;
     std::string m_probability_name;
 
-	/// References to all propagating hadrons in the event
-	refParticles m_propagating;
-	/// Points to the current final-state remnant particle within the event,
-	/// or nullptr if all hadrons have been freed.
-	/// In general, the cascade no longer needs to run at all if this is null.
-	Particle* m_remnant;
+    /// References to all propagating hadrons in the event
+    refParticles m_propagating;
+    /// Points to the current final-state remnant particle within the event,
+    /// or nullptr if all hadrons have been freed.
+    /// In general, the cascade no longer needs to run at all if this is null.
+    Particle *m_remnant;
 
     struct queue_entry {
         double time;
