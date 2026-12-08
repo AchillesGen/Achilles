@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "Achilles/Particle.hh"
 #include "Achilles/Nucleus.hh"
+#include "Achilles/Particle.hh"
 #include <cmath>
 #include <map>
 
@@ -16,9 +16,10 @@ class OsetCrossSection {
   public:
     OsetCrossSection();
 
-    double AbsCrossSection(const Particle&,const Particle&,const Nucleus*) const;
-    double SChannelAbsCrossSection(const Particle&,const Particle&,const Nucleus*) const;
-    std::map<std::pair<PID, PID>, double> QECrossSection(const Particle&,const Particle&,const Nucleus*) const;
+    double AbsCrossSection(const Particle &, const Particle &, const Nucleus *) const;
+    double SChannelAbsCrossSection(const Particle &, const Particle &, const Nucleus *) const;
+    std::map<std::pair<PID, PID>, double> QECrossSection(const Particle &, const Particle &,
+                                                         const Nucleus *) const;
 
   private:
     double DensityFraction(double density) const { return density / fNormalDensity; }

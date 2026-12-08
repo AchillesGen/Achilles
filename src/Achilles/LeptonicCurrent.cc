@@ -18,8 +18,7 @@ void LeptonicCurrent::Initialize(const ProcessInfo &process) {
     // Determine process
     bool init_neutrino = ParticleInfo(process.Beam()).IsNeutrino();
     bool neutral_current = NeutralCurrent(process.Beam(), process.m_outgoing[0]);
-    bool charged_current =
-        ChargedCurrent(init_neutrino, process.Beam(), process.m_outgoing[0]);
+    bool charged_current = ChargedCurrent(init_neutrino, process.Beam(), process.m_outgoing[0]);
     if(!neutral_current && !charged_current)
         throw std::runtime_error("HardScattering: Invalid process");
 

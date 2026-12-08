@@ -4,8 +4,8 @@
 #ifndef PHASESPACE_MAPPER_HH
 #define PHASESPACE_MAPPER_HH
 
-#include "Achilles/Mapper.hh"
 #include "Achilles/Event.hh"
+#include "Achilles/Mapper.hh"
 
 namespace achilles {
 
@@ -17,8 +17,8 @@ class PSMapper : public Mapper<Event> {
   public:
     friend class PSBuilder;
 
-    void GeneratePoint(Event&, const std::vector<double> &) override;
-    double GenerateWeight(const Event&, std::vector<double> &) override;
+    void GeneratePoint(Event &, const std::vector<double> &) override;
+    double GenerateWeight(const Event &, std::vector<double> &) override;
     size_t NDims() const override { return lbeam->NDims() + hbeam->NDims() + finalstate->NDims(); }
     void SetLeptonBeam(Mapper_sptr<Event> _lbeam) { lbeam = _lbeam; }
     void SetHadronBeam(Mapper_sptr<Event> _hbeam) { hbeam = _hbeam; }

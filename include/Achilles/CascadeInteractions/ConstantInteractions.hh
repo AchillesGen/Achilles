@@ -7,8 +7,8 @@
 #include <map>
 
 #include "Achilles/Interactions.hh"
-#include "Achilles/ParticleInfo.hh"
 #include "Achilles/Nucleus.hh"
+#include "Achilles/ParticleInfo.hh"
 
 namespace achilles {
 
@@ -49,7 +49,8 @@ class ConstantInteraction : public Interaction, RegistrableInteraction<ConstantI
 
     // These functions are defined in the base class
     std::vector<std::pair<PID, PID>> InitialStates() const override { return m_states; }
-    InteractionResults CrossSection(const Particle&,Particle*,size_t,const Nucleus*) const override;
+    InteractionResults CrossSection(const Particle &, Particle *, size_t,
+                                    const Nucleus *) const override;
     std::vector<Particle> GenerateMomentum(const Particle &part1, const Particle &part2,
                                            const std::vector<PID> &out_pids,
                                            Random &) const override;

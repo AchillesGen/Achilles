@@ -244,7 +244,7 @@ class HyperonSpectral : public NuclearModel, RegistrableNuclearModel<HyperonSpec
 
 class DeepInelastic : public NuclearModel, RegistrableNuclearModel<DeepInelastic> {
   public:
-	DeepInelastic(const YAML::Node&,const YAML::Node&,FormFactorBuilder&);
+    DeepInelastic(const YAML::Node &, const YAML::Node &, FormFactorBuilder &);
 
     NuclearMode Mode() const override { return NuclearMode::DeepInelastic; }
     size_t NSpins() const override { return 4; }
@@ -257,10 +257,12 @@ class DeepInelastic : public NuclearModel, RegistrableNuclearModel<DeepInelastic
                           const std::vector<Particle> &, const FourVector &,
                           const FFInfoMap &) const override;
     double InitialStateWeight(const std::vector<Particle> &, const std::vector<Particle> &, size_t,
-                              size_t) const override { return 1; }
+                              size_t) const override {
+        return 1;
+    }
 
     // Required factory methods
-    static std::unique_ptr<NuclearModel> Construct(const YAML::Node&);
+    static std::unique_ptr<NuclearModel> Construct(const YAML::Node &);
     static std::string Name() { return "DeepInelastic"; }
 
   private:

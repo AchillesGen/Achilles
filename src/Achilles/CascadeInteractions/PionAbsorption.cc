@@ -41,16 +41,17 @@ std::vector<std::pair<PID, PID>> PionAbsorption::InitialStates() const {
             {PID::eta(), PID::neutron()},   {PID::eta(), PID::proton()}};
 }
 
-bool PionAbsorptionOneStep::AllowedAbsorption(const vParticles& background,const Particle& particle1,size_t part2) const {
-    auto closest = FindClosest(background,part2);
+bool PionAbsorptionOneStep::AllowedAbsorption(const vParticles &background,
+                                              const Particle &particle1, size_t part2) const {
+    auto closest = FindClosest(background, part2);
     // spdlog::debug("closest: {}, {}", closest.first, closest.second);
     // spdlog::debug("part1: {}, part2: {}", event.CascadeHadrons()[part1].ID(),
     // event.CascadeHadrons()[part2].ID());
 
-    auto modes = states.at({particle1.ID(),background[part2].ID()});
+    auto modes = states.at({particle1.ID(), background[part2].ID()});
 
     m_states.clear();
-    for(const InteractionStates& mode : modes) {
+    for(const InteractionStates &mode : modes) {
         if(mode.absorption_partner == PID::proton()) {
             m_states.push_back({closest.first, mode.outgoing});
         } else {
@@ -61,10 +62,10 @@ bool PionAbsorptionOneStep::AllowedAbsorption(const vParticles& background,const
     return true;
 }
 
-std::pair<size_t, size_t> PionAbsorptionOneStep::FindClosest(
-	const vParticles& background,size_t part2) const {
+std::pair<size_t, size_t> PionAbsorptionOneStep::FindClosest(const vParticles &background,
+                                                             size_t part2) const {
     // Particle 2 is the incoming nucleon
-    const Particle& particle2 = background[part2];
+    const Particle &particle2 = background[part2];
 
     double shortest_p_distance = 10000; // fm^2
     double shortest_n_distance = 10000; // fm^2
@@ -86,19 +87,19 @@ std::pair<size_t, size_t> PionAbsorptionOneStep::FindClosest(
     return {closest_p_idx, closest_n_idx};
 }
 
-InteractionResults PionAbsorption::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
+InteractionResults PionAbsorption::CrossSection(const Particle &kicked, Particle *remnant,
+                                                size_t rem_idx, const Nucleus *nuc) const {
     InteractionResults results;
     if(!kicked.Info().IsPion()) return results;
-	
-	vParticles& background=remnant->SubParts();
+
+    vParticles &background = remnant->SubParts();
 
     // Fills m_states which is a vector of <absorption partner idx, <out PID1, outPID2>>
-    if(!AllowedAbsorption(background,kicked,rem_idx)) return results;
+    if(!AllowedAbsorption(background, kicked, rem_idx)) return results;
 
-    const Particle& particle2 = background[rem_idx];
+    const Particle &particle2 = background[rem_idx];
 
-    double oset_abs_xsec = Oset.AbsCrossSection(kicked,particle2,nuc);
+    double oset_abs_xsec = Oset.AbsCrossSection(kicked, particle2, nuc);
 
     // Nuclear Physics A568 (1994) 855-872 Table 1
     double opposite_isospin_xsec = (5. / 6.) * oset_abs_xsec;
@@ -128,14 +129,14 @@ InteractionResults PionAbsorption::CrossSection(
             results.push_back({state.second, same_isospin_xsec / same_isospin_counter});
             /*spdlog::debug("Absorption xsec: {} + {} + {} -> {} + {} = {}",
                           event.CascadeHadrons()[part1].ID(), event.CascadeHadrons()[part2].ID(),
-                          event.CascadeHadrons()[abs_partner_idx].ID(), state.second[0], state.second[1],
-                          same_isospin_xsec / same_isospin_counter);*/
+                          event.CascadeHadrons()[abs_partner_idx].ID(), state.second[0],
+               state.second[1], same_isospin_xsec / same_isospin_counter);*/
         } else {
             results.push_back({state.second, opposite_isospin_xsec / opp_isospin_counter});
             /*spdlog::debug("Absorption xsec: {} + {} + {} -> {} + {} = {}",
                           event.CascadeHadrons()[part1].ID(), event.CascadeHadrons()[part2].ID(),
-                          event.CascadeHadrons()[abs_partner_idx].ID(), state.second[0], state.second[1],
-                          opposite_isospin_xsec / opp_isospin_counter); */
+                          event.CascadeHadrons()[abs_partner_idx].ID(), state.second[0],
+               state.second[1], opposite_isospin_xsec / opp_isospin_counter); */
         }
     }
 
@@ -152,7 +153,7 @@ std::vector<Particle> PionAbsorptionOneStep::GenerateMomentum(const Particle &pa
         3;
 
     std::optional<std::reference_wrapper<Particle>> selected;
-    for(std::reference_wrapper<Particle>& partner : absorption_partners) {
+    for(std::reference_wrapper<Particle> &partner : absorption_partners) {
         if(partner.get().Info().IntCharge() / 3 == partner_charge) {
             selected = partner;
             break;
@@ -219,7 +220,7 @@ std::vector<Particle> PionAbsorptionOneStep::GenerateMomentum(const Particle &pa
             Particle{out_pids[1], pbOut, particle2.Position()}};
 }
 
-bool PionAbsorptionTwoStep::AllowedAbsorption(const vParticles&,const Particle&,size_t) const {
+bool PionAbsorptionTwoStep::AllowedAbsorption(const vParticles &, const Particle &, size_t) const {
     return false;
 }
 

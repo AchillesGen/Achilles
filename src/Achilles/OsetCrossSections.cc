@@ -12,12 +12,12 @@ using namespace achilles;
 
 OsetCrossSection::OsetCrossSection() {}
 
-double OsetCrossSection::AbsCrossSection(const Particle& pion,const Particle& nucleon,const Nucleus* nuc) const {
+double OsetCrossSection::AbsCrossSection(const Particle &pion, const Particle &nucleon,
+                                         const Nucleus *nuc) const {
     double proton_density = nuc->ProtonRho(nucleon.Position().Magnitude());
     double neutron_density = nuc->NeutronRho(nucleon.Position().Magnitude());
     double total_density = proton_density + neutron_density;
-    double fermi_momentum =
-        nuc->FermiMomentum(nucleon.Position().Magnitude(), nucleon.ID());
+    double fermi_momentum = nuc->FermiMomentum(nucleon.Position().Magnitude(), nucleon.ID());
     // spdlog::debug("Density = {}, PionE = {}, fermimom = {}", density, pion.E(), fermi_momentum);
 
     double pion_kinetic_energy = pion.E() - pion.Mass();
@@ -46,7 +46,7 @@ double OsetCrossSection::AbsCrossSection(const Particle& pion,const Particle& nu
 
     // ----- ABSORPTION ----- //
     double pXsecCommon = PXSecCommon(nucleon.E(), pion.E(), pion.Mass(), cms_mom, fermi_momentum,
-                                   sqrts, total_density);
+                                     sqrts, total_density);
 
     ThreeVector vnuc = nucleon.Momentum().Vec3() / nucleon.E();
     ThreeVector vpi = pion.Momentum().Vec3() / pion.E();
@@ -55,8 +55,9 @@ double OsetCrossSection::AbsCrossSection(const Particle& pion,const Particle& nu
     // constant factor for p-wave absorption cross section
     static const double pAbsorptionFactor = 4.0 / 9.0;
 
-    double self_energy_absorption = SelfEnergyAbsNN(pion_kinetic_energy, pion.Mass(), total_density) +
-                                  SelfEnergyAbsNNN(pion_kinetic_energy, pion.Mass(), total_density);
+    double self_energy_absorption =
+        SelfEnergyAbsNN(pion_kinetic_energy, pion.Mass(), total_density) +
+        SelfEnergyAbsNNN(pion_kinetic_energy, pion.Mass(), total_density);
 
     // absorption p-wave cross section (see eq. 2.24 and eq. 2.21)
     const double pXsecAbsorption = pAbsorptionFactor * pXsecCommon * self_energy_absorption / vrel;
@@ -73,7 +74,8 @@ double OsetCrossSection::AbsCrossSection(const Particle& pion,const Particle& nu
     return pXsecAbsorption + sXsecAbsorption;
 }
 
-double OsetCrossSection::SChannelAbsCrossSection(const Particle& pion,const Particle& nucleon,const Nucleus* nuc) const {
+double OsetCrossSection::SChannelAbsCrossSection(const Particle &pion, const Particle &nucleon,
+                                                 const Nucleus *nuc) const {
     // Get pion and nucleus information
     double proton_density = nuc->ProtonRho(nucleon.Position().Magnitude());
     double neutron_density = nuc->NeutronRho(nucleon.Position().Magnitude());
@@ -95,8 +97,9 @@ double OsetCrossSection::SChannelAbsCrossSection(const Particle& pion,const Part
     return sXsecAbsorption;
 }
 
-std::map<std::pair<PID, PID>, double> OsetCrossSection::QECrossSection(
-		const Particle& pion,const Particle& nucleon,const Nucleus* nuc) const {
+std::map<std::pair<PID, PID>, double> OsetCrossSection::QECrossSection(const Particle &pion,
+                                                                       const Particle &nucleon,
+                                                                       const Nucleus *nuc) const {
     double density = nuc->Rho(nucleon.Position().Magnitude());
     double fermi_momentum = nuc->FermiMomentum(nucleon.Position().Magnitude(), nucleon.ID());
     double pion_momentum = pion.Momentum().P();
@@ -221,7 +224,7 @@ double OsetCrossSection::ReducedHalfWidth(const double, const double pionE, cons
     double coupling_factor = CouplingFactor(pion_mass);
 
     // Use average nucleon momentumsq
-	double deltaE = pionE + sqrt(0.6 * pow(fermimom, 2) + pow(Constant::mN, 2));
+    double deltaE = pionE + sqrt(0.6 * pow(fermimom, 2) + pow(Constant::mN, 2));
 
     // real nucleon kinematics
     // auto deltaE = pionE + nucE;
@@ -243,7 +246,7 @@ double OsetCrossSection::ReducedHalfWidth(const double, const double pionE, cons
         delta_reduction = (mu0 * mu0 * mu0 + mu0 + 2.) / 4.0;
 
     double reduced_halfwidth = fConstFactor * coupling_factor * Constant::mN * cms_mom * cms_mom *
-                             cms_mom / sqrts * delta_reduction;
+                               cms_mom / sqrts * delta_reduction;
 
     return reduced_halfwidth;
 }
@@ -254,8 +257,8 @@ double avgrelvelocity(const double pion_mom, const double pionE, const double kf
     double c = pion_mom / pionE;
 
     double integral = (2. / 3.) * c * (-6 + c * c) * pow(mpi, 3) +
-                    (2. / 3.) * c * sqrt(kf * kf + pow(Constant::mN, 2)) *
-                        ((3 + c * c) * kf * kf + (-6 + c * c) * pow(Constant::mN, 2));
+                      (2. / 3.) * c * sqrt(kf * kf + pow(Constant::mN, 2)) *
+                          ((3 + c * c) * kf * kf + (-6 + c * c) * pow(Constant::mN, 2));
 
     return (pow(Constant::HBARC, 3) / rho) * 4. / pow((2 * M_PI), 3) * 2 * M_PI / 3. * pow(c, -1) *
            integral;

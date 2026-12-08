@@ -167,11 +167,11 @@ achilles::EventGen::EventGen(const std::string &configFile, std::vector<std::str
 
 void achilles::EventGen::Initialize() {
     if(config.Exists("Backend/Options/DebugEvents")) {
-        ProcessGroup& group = process_groups[0];
+        ProcessGroup &group = process_groups[0];
         DebugEvents events(config.GetAs<std::string>("Backend/Options/DebugEvents"),
                            group.Multiplicity());
-		//TODO New debugging protocol that doesn't rely on a list of momenta
-        //for(const auto &evt : events.events) { group.SingleEvent(evt, 1); }
+        // TODO New debugging protocol that doesn't rely on a list of momenta
+        // for(const auto &evt : events.events) { group.SingleEvent(evt, 1); }
         exit(0);
     }
 
@@ -180,7 +180,7 @@ void achilles::EventGen::Initialize() {
     if(config.Exists("Cache/Path")) cache.Path() = config.GetAs<std::string>("Cache/Path");
 
     if(!config.Exists("Cache/Load") || config.GetAs<bool>("Cache/Load")) {
-        for(ProcessGroup& group : process_groups) {
+        for(ProcessGroup &group : process_groups) {
             if(cache.FindCachedState(std::hash<ProcessGroup>{}(group))) {
                 spdlog::debug("Loading cached state for {}", group);
                 if(!cache.LoadState(group)) {
@@ -191,14 +191,14 @@ void achilles::EventGen::Initialize() {
     }
 
     spdlog::info("Starting optimization runs");
-    for(ProcessGroup& group : process_groups) {
+    for(ProcessGroup &group : process_groups) {
         group.Optimize();
         m_group_weights.push_back(group.MaxWeight());
         m_max_weight += group.MaxWeight();
         spdlog::info("Group weights: {} / {}",
                      fmt::join(m_group_weights.begin(), m_group_weights.end(), ", "), m_max_weight);
         std::cout << "Estimated unweighting eff for this group: ";
-        for(const Process& process : group.Processes()) {
+        for(const Process &process : group.Processes()) {
             std::cout << process.UnweightEff() << " ";
             std::cout << std::endl;
         }
@@ -209,7 +209,7 @@ void achilles::EventGen::Initialize() {
             }
         }
     }
-    for(double& wgt : m_group_weights) wgt /= m_max_weight;
+    for(double &wgt : m_group_weights) wgt /= m_max_weight;
     spdlog::info("Group weights: {}",
                  fmt::join(m_group_weights.begin(), m_group_weights.end(), ", "));
     spdlog::info("Finished optimization");
@@ -232,7 +232,7 @@ void achilles::EventGen::GenerateEvents(bool batchMode) {
     };
     auto printFormat = batchMode ? spdlog_info : fmt_print;
 
-	printFormat(0, nevents);
+    printFormat(0, nevents);
     while(accepted < nevents) {
         if(accepted % statusUpdate == 0 && accepted > lastUpdate) {
             printFormat(accepted, nevents);
@@ -246,42 +246,40 @@ void achilles::EventGen::GenerateEvents(bool batchMode) {
 
 bool achilles::EventGen::GenerateSingleEvent() {
     // Select the process group and generate an event
-    ProcessGroup& group = process_groups[Random::Instance().SelectIndex(m_group_weights)];
-    Event&& event = group.GenerateEvent();
+    ProcessGroup &group = process_groups[Random::Instance().SelectIndex(m_group_weights)];
+    Event &&event = group.GenerateEvent();
     event.Weight() *= m_max_weight;
     if(event.Weight() == 0) {
         writer->Write(event);
         return false;
     }
     if(spdlog::get_level() == spdlog::level::trace) {
-		spdlog::trace("Initialized New Event:");
-		event.Display();
-	}
+        spdlog::trace("Initialized New Event:");
+        event.Display();
+    }
 
     // TODO: Determine if cascade or Sherpa Decays go first
     // Cascade the nucleus, with possible re-runs in case of rare errors
     size_t ntrials = 10;
     if(runCascade) {
         spdlog::debug("Runnning cascade");
-        for(size_t itrial = 1;;itrial++) {
-			if(itrial>ntrials)
-				throw AchillesCascadeError("Cascade trials limit reached.");
-			try {
-			    Event tmp_event = event;
-			    cascade->Evolve(tmp_event, group.GetNucleus());
-			    event = tmp_event;
-			    spdlog::debug("Achilles cascade succeeded after {} trials", itrial);
-			    break;
-			} catch(const AchillesCascadeError &e) {
-			    // Handle rare (~1:1e7) failures from threshold mismatches.
-			    spdlog::trace("Skipping AchillesCascadeError");
-			    continue;
-			}
+        for(size_t itrial = 1;; itrial++) {
+            if(itrial > ntrials) throw AchillesCascadeError("Cascade trials limit reached.");
+            try {
+                Event tmp_event = event;
+                cascade->Evolve(tmp_event, group.GetNucleus());
+                event = tmp_event;
+                spdlog::debug("Achilles cascade succeeded after {} trials", itrial);
+                break;
+            } catch(const AchillesCascadeError &e) {
+                // Handle rare (~1:1e7) failures from threshold mismatches.
+                spdlog::trace("Skipping AchillesCascadeError");
+                continue;
+            }
         }
     } else {
-        for(Particle& p:event.Particles()) {
-            if(p.Status() == ParticleStatus::propagating)
-                p.Status() = ParticleStatus::final_state;
+        for(Particle &p : event.Particles()) {
+            if(p.Status() == ParticleStatus::propagating) p.Status() = ParticleStatus::final_state;
         }
     }
 
@@ -328,7 +326,7 @@ bool achilles::EventGen::MakeEventCuts(Event &event) {
 void achilles::EventGen::Rotate(Event &event) {
     // Isolate the azimuthal angle of the outgoing electron
     double phi = 0.0;
-    for(const Particle& particle:event.Particles()) {
+    for(const Particle &particle : event.Particles()) {
         if(particle.ID() == PID::electron() && particle.IsFinal()) {
             phi = particle.Momentum().Phi();
         }

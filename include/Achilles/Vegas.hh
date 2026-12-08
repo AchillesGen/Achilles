@@ -45,7 +45,7 @@ class KBNSummation {
     double sum{}, correction{};
 };
 
-template <typename T> using Func = std::function<double(const T&, const double&)>;
+template <typename T> using Func = std::function<double(const T &, const double &)>;
 
 struct VegasParams {
     size_t ncalls{ncalls_default}, nrefine{nrefine_default};

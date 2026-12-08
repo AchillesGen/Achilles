@@ -35,18 +35,17 @@ template <typename T> class Mapper {
     // Functions
     virtual void GeneratePoint(T &, const std::vector<double> &) = 0;
     virtual double GenerateWeight(const T &, std::vector<double> &) = 0;
-	/// Number of slots in the vector<double> that are read by GeneratePoint()
-	/// and get populated by GenerateWeight()
+    /// Number of slots in the vector<double> that are read by GeneratePoint()
+    /// and get populated by GenerateWeight()
     virtual size_t NDims() const = 0;
     virtual void SetMasses(std::vector<double> masses) { m_masses = std::move(masses); }
     virtual const std::vector<double> &Masses() const { return m_masses; }
     virtual void SetGaugeBosonMass(double) {}
 
     // Printers
-    static void Print(const char *func, const T &point,
-                      const std::vector<double> &rans) {
+    static void Print(const char *func, const T &point, const std::vector<double> &rans) {
         spdlog::trace("{}", func);
-        spdlog::trace("  Point: {}",point);
+        spdlog::trace("  Point: {}", point);
         size_t idx = 0;
         spdlog::trace("  Rans:");
         for(const auto &r : rans) spdlog::trace("    - {}: {}", idx++, r);

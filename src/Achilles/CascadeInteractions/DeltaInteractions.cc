@@ -78,18 +78,18 @@ std::vector<std::pair<PID, PID>> DeltaInteraction::InitialStates() const {
 }
 
 // TODO: Separate out the resonance initial states from pion initial states
-InteractionResults DeltaInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
-	const vParticles& background=remnant->SubParts();
-	const Particle& hit=background[rem_idx];
+InteractionResults DeltaInteraction::CrossSection(const Particle &kicked, Particle *remnant,
+                                                  size_t rem_idx, const Nucleus *nuc) const {
+    const vParticles &background = remnant->SubParts();
+    const Particle &hit = background[rem_idx];
 
     InteractionResults results;
     double sqrts = (kicked.Momentum() + hit.Momentum()).M() / 1_GeV;
     ThreeVector boostCM = (kicked.Momentum() + hit.Momentum()).BoostVector();
     double p1CM = kicked.Momentum().Boost(-boostCM).P();
 
-    double rho = nuc->ProtonRho(hit.Position().Magnitude()) +
-               nuc->NeutronRho(hit.Position().Magnitude());
+    double rho =
+        nuc->ProtonRho(hit.Position().Magnitude()) + nuc->NeutronRho(hit.Position().Magnitude());
     double suppression = exp(-exp_sup * rho / Constant::rho0);
 
     spdlog::debug("rho = {}", rho);
@@ -97,8 +97,8 @@ InteractionResults DeltaInteraction::CrossSection(
     // NOTE: Particle 2 is always a nucleon in the cascade algorithm
     if(kicked.Info().IsResonance()) {
         // NDelta -> NN
-        double xsec = suppression * SigmaNDelta2NN(sqrts, p1CM, kicked.ID(), hit.ID(),
-                                                   kicked.Momentum().M());
+        double xsec =
+            suppression * SigmaNDelta2NN(sqrts, p1CM, kicked.ID(), hit.ID(), kicked.Momentum().M());
 
         spdlog::debug("NDelta -> NN: sigma = {}", xsec);
         // TODO: Clean up this logic
@@ -121,11 +121,11 @@ InteractionResults DeltaInteraction::CrossSection(
         // NDelta -> NDelta
         // NOTE: Assume cross section is the same up to isospin
         xsec = SigmaNDelta2NDelta(kicked, hit, PID::deltap(), PID::neutron());
-        for(const PID& delta_id : {PID::deltapp(), PID::deltap(), PID::delta0(), PID::deltam()}) {
-            for(const PID& nuc_id : {PID::proton(), PID::neutron()}) {
-                double iso = GetIso(
-                    kicked.Info().IntCharge() / 3, hit.Info().IntCharge() / 3,
-                    ParticleInfo(nuc_id).IntCharge() / 3, ParticleInfo(delta_id).IntCharge() / 3);
+        for(const PID &delta_id : {PID::deltapp(), PID::deltap(), PID::delta0(), PID::deltam()}) {
+            for(const PID &nuc_id : {PID::proton(), PID::neutron()}) {
+                double iso = GetIso(kicked.Info().IntCharge() / 3, hit.Info().IntCharge() / 3,
+                                    ParticleInfo(nuc_id).IntCharge() / 3,
+                                    ParticleInfo(delta_id).IntCharge() / 3);
                 if(iso == 0) continue;
                 spdlog::debug("Delta({}), N({}) -> Delta({}), N({}): sigma = {}", kicked.ID(),
                               hit.ID(), delta_id, nuc_id, xsec * iso);
@@ -149,10 +149,10 @@ InteractionResults DeltaInteraction::CrossSection(
         // spdlog::debug("NPi -> N*: sigma = {}", xsec_npi2n);
 
         // s-wave absorption
-        if(absorption_states states = AllowedAbsorption(kicked,background,rem_idx);
+        if(absorption_states states = AllowedAbsorption(kicked, background, rem_idx);
            states.size() > 0 && swave_enabled) {
             OsetCrossSection Oset;
-            double oset_abs_xsec = Oset.SChannelAbsCrossSection(kicked,hit,nuc);
+            double oset_abs_xsec = Oset.SChannelAbsCrossSection(kicked, hit, nuc);
             // Nuclear Physics A568 (1994) 855-872 Table 1
             double opposite_isospin_xsec = (5. / 6.) * oset_abs_xsec;
             double same_isospin_xsec = (1. / 6.) * oset_abs_xsec;
@@ -183,9 +183,9 @@ InteractionResults DeltaInteraction::CrossSection(
                     abs_xsec = opposite_isospin_xsec / opp_isospin_counter;
                 }
                 results.push_back({state.second, abs_xsec});
-                spdlog::debug("Absorption xsec: {} + {} + {} -> {} + {} = {}",
-                              kicked.ID(), hit.ID(),background[abs_partner_idx].ID(),
-							  state.second[0],state.second[1], abs_xsec);
+                spdlog::debug("Absorption xsec: {} + {} + {} -> {} + {} = {}", kicked.ID(),
+                              hit.ID(), background[abs_partner_idx].ID(), state.second[0],
+                              state.second[1], abs_xsec);
             }
         }
     } else {
@@ -195,11 +195,12 @@ InteractionResults DeltaInteraction::CrossSection(
     return results;
 }
 
-DeltaInteraction::absorption_states DeltaInteraction::AllowedAbsorption(
-		const Particle& kicked,const vParticles& background,size_t idx) const {
+DeltaInteraction::absorption_states
+DeltaInteraction::AllowedAbsorption(const Particle &kicked, const vParticles &background,
+                                    size_t idx) const {
     std::vector<std::pair<size_t, std::vector<PID>>> states;
     // Closest is a pair denoting the closest proton and neutron
-    auto closest = FindClosest(background,idx);
+    auto closest = FindClosest(background, idx);
     auto modes = absorption_modes.at({kicked.ID(), background[idx].ID()});
     for(const auto &abs_mode : modes) {
         if(abs_mode.absorption_partner == PID::proton()) {
@@ -212,9 +213,10 @@ DeltaInteraction::absorption_states DeltaInteraction::AllowedAbsorption(
     return states;
 }
 
-std::pair<size_t, size_t> DeltaInteraction::FindClosest(const vParticles& background,size_t idx) const {
+std::pair<size_t, size_t> DeltaInteraction::FindClosest(const vParticles &background,
+                                                        size_t idx) const {
     // Particle 2 is the incoming nucleon
-    const Particle& hit=background[idx];
+    const Particle &hit = background[idx];
 
     double shortest_p_distance = 10000; // fm^2
     double shortest_n_distance = 10000; // fm^2
@@ -330,7 +332,7 @@ std::vector<Particle> DeltaInteraction::HandleAbsorption(const Particle &particl
          particle1.Info().IntCharge() - particle2.Info().IntCharge()) /
         3;
 
-    for(const Particle& partner : absorption_partners) {
+    for(const Particle &partner : absorption_partners) {
         if(partner.Info().IntCharge() / 3 == partner_charge) {
             absorption_partner = partner;
             break;

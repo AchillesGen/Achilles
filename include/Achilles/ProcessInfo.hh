@@ -7,8 +7,8 @@
 #include "Achilles/ParticleInfo.hh"
 #include "fmt/format.h"
 
-#include <sstream>
 #include <optional>
+#include <sstream>
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wsign-conversion"
@@ -18,14 +18,14 @@
 namespace achilles {
 
 class PID;
-using vPIDs=std::vector<PID>;
+using vPIDs = std::vector<PID>;
 
 struct ProcessInfo {
     ProcessInfo() = default;
 
     vPIDs m_incoming{}, m_outgoing{}, m_spectator{};
-	/// Target Hadron goes here in DIS;
-	/// for other processes, it's included in incoming
+    /// Target Hadron goes here in DIS;
+    /// for other processes, it's included in incoming
     std::optional<PID> m_dis_hadron_in{};
 
     size_t FinalStateMultiplicity() const;
@@ -33,28 +33,28 @@ struct ProcessInfo {
     std::vector<double> Masses() const;
     std::vector<long> Ids() const;
     std::vector<long> m_mom_map;
-	/// The amount of charge transferred from the Hadronic state to the Leptonic state,
-	/// calculated as (final leptonic charge) - (initial leptonic charge).
+    /// The amount of charge transferred from the Hadronic state to the Leptonic state,
+    /// calculated as (final leptonic charge) - (initial leptonic charge).
     int TransferredCharge() const;
 
-	/// Current Implementation: Beam is always first in incoming
-	const PID& Beam() const { return m_incoming[0]; }
+    /// Current Implementation: Beam is always first in incoming
+    const PID &Beam() const { return m_incoming[0]; }
 
     bool operator==(const ProcessInfo &other) const {
         return m_incoming == other.m_incoming && m_outgoing == other.m_outgoing &&
                m_spectator == other.m_spectator && m_dis_hadron_in == other.m_dis_hadron_in;
     }
 
-	/// Tests whether two ProcessInfos have the same "structure":
-	/// whether the numbers of incoming/outgoing/spectator PIDs are equal,
-	/// even if the actual PIDs don't match.
-	/// This check must pass in order to reassign a built Event's ProcessInfo.
-	bool equalStructureTo(const ProcessInfo& other) const {
-		return m_incoming.size() == other.m_incoming.size()
-			&& m_outgoing.size() == other.m_outgoing.size()
-			&& m_spectator.size() == other.m_spectator.size()
-			&& m_dis_hadron_in.has_value() == other.m_dis_hadron_in.has_value();
-	}
+    /// Tests whether two ProcessInfos have the same "structure":
+    /// whether the numbers of incoming/outgoing/spectator PIDs are equal,
+    /// even if the actual PIDs don't match.
+    /// This check must pass in order to reassign a built Event's ProcessInfo.
+    bool equalStructureTo(const ProcessInfo &other) const {
+        return m_incoming.size() == other.m_incoming.size() &&
+               m_outgoing.size() == other.m_outgoing.size() &&
+               m_spectator.size() == other.m_spectator.size() &&
+               m_dis_hadron_in.has_value() == other.m_dis_hadron_in.has_value();
+    }
 
     template <typename OStream> friend OStream &operator<<(OStream &os, const ProcessInfo &info) {
         os << fmt::format("{}", info);
@@ -76,10 +76,9 @@ template <> struct formatter<achilles::ProcessInfo> {
 
     auto format(const achilles::ProcessInfo &info, format_context &ctx) const
         -> format_context::iterator {
-        return format_to(
-            ctx.out(), "ProcessInfo([{}] -> [{}])",
-            fmt::join(info.m_incoming.begin(), info.m_incoming.end(), ", "),
-            fmt::join(info.m_outgoing.begin(), info.m_outgoing.end(), ", "));
+        return format_to(ctx.out(), "ProcessInfo([{}] -> [{}])",
+                         fmt::join(info.m_incoming.begin(), info.m_incoming.end(), ", "),
+                         fmt::join(info.m_outgoing.begin(), info.m_outgoing.end(), ", "));
     }
 };
 } // namespace fmt

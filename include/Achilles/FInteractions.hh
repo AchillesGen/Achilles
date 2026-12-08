@@ -5,8 +5,8 @@
 #define FINTERACTIONS_HH
 
 #include "Achilles/Interactions.hh"
-#include "Achilles/Particle.hh"
 #include "Achilles/Nucleus.hh"
+#include "Achilles/Particle.hh"
 
 extern "C" {
 using namespace achilles;
@@ -37,17 +37,16 @@ class FortranInteraction : public Interaction, RegistrableInteraction<FortranInt
     static std::string Name() { return "FortranInteraction"; }
     std::string GetName() const override { return FortranInteraction::GetName(); }
     static bool IsRegistered() noexcept { return registered; }
-    InteractionResults CrossSection(const Particle& kicked,Particle* remnant,
-			size_t rem_idx,const Nucleus*) const override {
-		const Particle& hit=remnant->SubParts()[rem_idx];
+    InteractionResults CrossSection(const Particle &kicked, Particle *remnant, size_t rem_idx,
+                                    const Nucleus *) const override {
+        const Particle &hit = remnant->SubParts()[rem_idx];
         return {{{kicked.ID(), hit.ID()}, CrossSectionFortran(&kicked, &hit)}};
     }
     std::vector<std::pair<PID, PID>> InitialStates() const override {
         return {{2112, 2112}, {2112, 2212}, {2212, 2212}};
     }
-    vParticles GenerateMomentum(const Particle &, const Particle &,
-                                           const std::vector<PID> &,
-                                           Random&) const override {
+    vParticles GenerateMomentum(const Particle &, const Particle &, const std::vector<PID> &,
+                                Random &) const override {
         vParticles particles;
         return particles;
     }

@@ -14,8 +14,8 @@
 
 #include "Achilles/FourVector.hh"
 #include "Achilles/ParticleInfo.hh"
-#include "Achilles/ThreeVector.hh"
 #include "Achilles/Random.hh"
+#include "Achilles/ThreeVector.hh"
 
 namespace achilles {
 
@@ -27,7 +27,7 @@ enum class ParticleStatus : int {
     any = 0,
     final_state = 1,
     decayed = 2,
-	/// Incoming particles on the Primary Vertex
+    /// Incoming particles on the Primary Vertex
     initial_state = 3,
     beam = 4,
     target = 11,
@@ -70,9 +70,9 @@ inline auto format_as(achilles::ParticleStatus s) {
 
 class Particle {
   public:
-	/// Value to store in start_vertex or end_vertex when this is
-	/// an initial-state or final-state particle respectively.
-	static constexpr size_t OPEN_END=static_cast<size_t>(-1);
+    /// Value to store in start_vertex or end_vertex when this is
+    /// an initial-state or final-state particle respectively.
+    static constexpr size_t OPEN_END = static_cast<size_t>(-1);
     /// @name Constructors and Destructors
     ///@{
 
@@ -83,22 +83,22 @@ class Particle {
     ///@param status: The status code of the particle (default = 0)
     ///@param mothers: The mother particles of the particle (default = Empty)
     ///@param daughters: The daughter particles of the particle (default = Empty)
-    explicit Particle(const PID &pid = PID{0}, const FourVector& mom = {},
-                      const ThreeVector& pos = {},
+    explicit Particle(const PID &pid = PID{0}, const FourVector &mom = {},
+                      const ThreeVector &pos = {},
                       const ParticleStatus &_status = ParticleStatus::background) noexcept
         : info(pid), momentum(std::move(mom)), position(std::move(pos)), status(_status) {
         formationZone = 0;
     }
 
-    explicit Particle(const long int &pid, const FourVector &mom = {},
-                      const ThreeVector& pos = {}, const int &_status = 0) noexcept
+    explicit Particle(const long int &pid, const FourVector &mom = {}, const ThreeVector &pos = {},
+                      const int &_status = 0) noexcept
         : info(pid), momentum(mom), position(std::move(pos)),
           status(static_cast<ParticleStatus>(_status)) {
         formationZone = 0;
     }
 
-    explicit Particle(const ParticleInfo& _info, const FourVector &mom = {},
-                      const ThreeVector& pos = {},
+    explicit Particle(const ParticleInfo &_info, const FourVector &mom = {},
+                      const ThreeVector &pos = {},
                       ParticleStatus _status = ParticleStatus::background) noexcept
         : info(std::move(_info)), momentum(std::move(mom)), position(std::move(pos)),
           status(std::move(_status)) {
@@ -107,8 +107,9 @@ class Particle {
 
     Particle(const Particle &other)
         : info{other.info}, momentum{other.momentum}, position{other.position},
-          status{other.status}, sub_parts{other.sub_parts}, mothers{other.mothers}, formationZone{other.formationZone},
-		  start_vertex{other.start_vertex}, end_vertex{other.end_vertex}, cascade_id{other.cascade_id} {}
+          status{other.status}, sub_parts{other.sub_parts}, mothers{other.mothers},
+          formationZone{other.formationZone}, start_vertex{other.start_vertex},
+          end_vertex{other.end_vertex}, cascade_id{other.cascade_id} {}
 
     Particle(Particle &&) = default;
     Particle &operator=(const Particle &) = default;
@@ -154,14 +155,13 @@ class Particle {
     ///@param timeStep: The time step to update the formation zone by
     void UpdateFormationZone(const double &timeStep) noexcept { formationZone -= timeStep; }
 
-	/// Sets the ParticleInfo to match the given PID.
-	/// Other fields such as momentum are not affected; as a result,
-	/// this method may cause the particle to become off-shell.
-	void SetPID(const PID& pid) {
-		if(pid==info.ID())
-			return;
-		info=ParticleInfo(pid);
-	}
+    /// Sets the ParticleInfo to match the given PID.
+    /// Other fields such as momentum are not affected; as a result,
+    /// this method may cause the particle to become off-shell.
+    void SetPID(const PID &pid) {
+        if(pid == info.ID()) return;
+        info = ParticleInfo(pid);
+    }
     ///@}
 
     /// @name Getters
@@ -196,25 +196,25 @@ class Particle {
     ///@param int: The status to be set
     ParticleStatus &Status() noexcept { return status; }
 
-	/// The index of the vertex this particle starts on, within the event
-	size_t& startVertex() { return start_vertex; }
-	const size_t& startVertex() const { return start_vertex; }
+    /// The index of the vertex this particle starts on, within the event
+    size_t &startVertex() { return start_vertex; }
+    const size_t &startVertex() const { return start_vertex; }
 
-	/// The index of the vertex this particle ends on, within the event
-	size_t& endVertex() { return end_vertex; }
-	const size_t& endVertex() const { return end_vertex; }
+    /// The index of the vertex this particle ends on, within the event
+    size_t &endVertex() { return end_vertex; }
+    const size_t &endVertex() const { return end_vertex; }
 
-	/// SymplecticIntegrator within the cascade
-	int& cascadeID() { return cascade_id; }
-	const int& cascadeID() const { return cascade_id; }
+    /// SymplecticIntegrator within the cascade
+    int &cascadeID() { return cascade_id; }
+    const int &cascadeID() const { return cascade_id; }
 
-	/// The list of subparticles contained by this (composite) particle
-	vParticles& SubParts() { return sub_parts; }
-	const vParticles& SubParts() const { return sub_parts; }
+    /// The list of subparticles contained by this (composite) particle
+    vParticles &SubParts() { return sub_parts; }
+    const vParticles &SubParts() const { return sub_parts; }
 
     /// Return a vector of the mother particle indices
     ///@return std::vector<Particle>: A vector of Particles referring to the mothers
-    const vParticles& Mothers() const noexcept { return mothers; }
+    const vParticles &Mothers() const noexcept { return mothers; }
 
     /// Return the current time remaining in the formation zone
     ///@return double: Time left in formation zone
@@ -260,11 +260,11 @@ class Particle {
                status == ParticleStatus::internal_test;
     }
 
-	/// Tests if the particle is in the initial state according to the history structure
-	bool isInInitialState() const noexcept { return start_vertex==OPEN_END; }
+    /// Tests if the particle is in the initial state according to the history structure
+    bool isInInitialState() const noexcept { return start_vertex == OPEN_END; }
 
-	/// Tests if the particle is in the final state according to the history structure
-	bool isInFinalState() const noexcept { return end_vertex==OPEN_END; }
+    /// Tests if the particle is in the final state according to the history structure
+    bool isInFinalState() const noexcept { return end_vertex == OPEN_END; }
 
     /// Check to see if the particle is FLAGGED AS a final state particle
     ///@return bool: True if a final state particle, False otherwise
@@ -278,8 +278,8 @@ class Particle {
     ///@return bool: True if the particle should be written out, False otherwise
     bool IsExternal() const noexcept { return IsInitial() || IsFinal(); }
 
-	/// Whether this particle has any subparticles making it up
-	bool IsComposite() const noexcept { return !sub_parts.empty(); }
+    /// Whether this particle has any subparticles making it up
+    bool IsComposite() const noexcept { return !sub_parts.empty(); }
 
     /// Propagate the particle according to its momentum by a given time step
     ///@param timeStep: The amount of time to propagate the particle for
@@ -302,9 +302,9 @@ class Particle {
     void Rotate(const std::array<double, 9> &) noexcept;
     void RotateBack(const std::array<double, 9> &) noexcept;
 
-	/// Adds the given vector to the current particle's position.
-	/// If this particle is composite, all subparticles are moved as well.
-	void Move(const ThreeVector& dx);
+    /// Adds the given vector to the current particle's position.
+    /// If this particle is composite, all subparticles are moved as well.
+    void Move(const ThreeVector &dx);
 
     /// Return a string representation of the particle
     ///@return std::string: a string representation of the particle
@@ -342,48 +342,47 @@ class Particle {
     friend std::istream &operator>>(std::istream &, Particle &);
     /// @}
 
-	static Particle NuclearRemnant(const vParticles& parts,ParticleStatus _status,
-			const FourVector& mom,const ThreeVector& pos={}) {
-		int A=0,Z=0;
-		for(const Particle& part:parts) {
-			if(part.Info().IsNucleon()) {
-				A++;
-				if(part.ID()==PID::proton())
-					Z++;
-			}
-		}
-		Particle result(PID::MakeNucleus(Z,A),mom,pos,_status);
-		result.sub_parts=parts;
-		return result;
-	}
+    static Particle NuclearRemnant(const vParticles &parts, ParticleStatus _status,
+                                   const FourVector &mom, const ThreeVector &pos = {}) {
+        int A = 0, Z = 0;
+        for(const Particle &part : parts) {
+            if(part.Info().IsNucleon()) {
+                A++;
+                if(part.ID() == PID::proton()) Z++;
+            }
+        }
+        Particle result(PID::MakeNucleus(Z, A), mom, pos, _status);
+        result.sub_parts = parts;
+        return result;
+    }
 
-	/// Returns a particle representing this remnant with the specified
-	/// particle removed, as well as the particle that was removed.
-	/// In the returned pair:
-	/// - first = the particle at the given index
-	/// - second = everything else. If there are 2 or more particles remaining,
-	///	second is another NuclearRemnant. Otherwise, it's a single Particle.
-	/// The status, position, and momentum of the remnant are unchanged;
-	/// if removing this particle would change one of these properties,
-	/// this must be done manually after the split.
-	std::pair<Particle,Particle> splitSingle(size_t);
-	/// Splits off a randomly-selected (uniform) particle with the given PID
-	/// from this composite, if such a particle exists
-	std::pair<Particle,Particle> splitSingleRandom(PID);
+    /// Returns a particle representing this remnant with the specified
+    /// particle removed, as well as the particle that was removed.
+    /// In the returned pair:
+    /// - first = the particle at the given index
+    /// - second = everything else. If there are 2 or more particles remaining,
+    ///	second is another NuclearRemnant. Otherwise, it's a single Particle.
+    /// The status, position, and momentum of the remnant are unchanged;
+    /// if removing this particle would change one of these properties,
+    /// this must be done manually after the split.
+    std::pair<Particle, Particle> splitSingle(size_t);
+    /// Splits off a randomly-selected (uniform) particle with the given PID
+    /// from this composite, if such a particle exists
+    std::pair<Particle, Particle> splitSingleRandom(PID);
 
   private:
     ParticleInfo info;
     FourVector momentum;
     ThreeVector position;
     ParticleStatus status;
-	vParticles sub_parts;
+    vParticles sub_parts;
     vParticles mothers;
     double formationZone;
     double distanceTraveled = 0.0;
-	/// IDs of the vertices within the event where the particle starts and ends
-	size_t start_vertex=OPEN_END, end_vertex=OPEN_END;
-	/// ID of the SymplecticIntegrator corresponding to this particle in the cascade
-	int cascade_id=-1;
+    /// IDs of the vertices within the event where the particle starts and ends
+    size_t start_vertex = OPEN_END, end_vertex = OPEN_END;
+    /// ID of the SymplecticIntegrator corresponding to this particle in the cascade
+    int cascade_id = -1;
 };
 
 /// Find the time to closest approach between two particles
@@ -402,7 +401,7 @@ struct compare_momentum {
     bool operator()(const Particle &other) {
         return self.Momentum().Approx(other.Momentum(), eps) && self.ID() == other.ID();
     }
-    bool operator()(const Particle* other) {
+    bool operator()(const Particle *other) {
         return self.Momentum().Approx(other->Momentum(), eps) && self.ID() == other->ID();
     }
     Particle self;
@@ -420,8 +419,9 @@ template <> struct formatter<achilles::Particle> {
 
     auto format(const achilles::Particle &particle, format_context &ctx) const
         -> format_context::iterator {
-        return format_to(ctx.out(), "Particle[{}, {}, {}, {}, V({}->{})]", particle.ID(), particle.Status(),
-                         particle.Momentum(), particle.Position(),particle.startVertex(),particle.endVertex());
+        return format_to(ctx.out(), "Particle[{}, {}, {}, {}, V({}->{})]", particle.ID(),
+                         particle.Status(), particle.Momentum(), particle.Position(),
+                         particle.startVertex(), particle.endVertex());
     }
 };
 

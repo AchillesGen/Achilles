@@ -4,9 +4,9 @@
 #ifndef COMBINED_CUTS_HH
 #define COMBINED_CUTS_HH
 
+#include "Achilles/Event.hh"
 #include "Achilles/OneParticleCuts.hh"
 #include "Achilles/TwoParticleCuts.hh"
-#include "Achilles/Event.hh"
 
 namespace achilles {
 
@@ -51,7 +51,7 @@ class CombinedTwoParticleCut {
 
 class CutCollection {
   public:
-    bool EvaluateCuts(Event&);
+    bool EvaluateCuts(Event &);
     double CutEfficiency() const;
     bool AddCut(const std::set<PID> &, std::unique_ptr<OneParticleCut>);
     bool AddCut(const std::set<PID> &, std::unique_ptr<TwoParticleCut>);

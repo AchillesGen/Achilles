@@ -5,7 +5,7 @@
 #include "Achilles/FourVector.hh"
 #include "spdlog/spdlog.h"
 
-void achilles::PSMapper::GeneratePoint(Event& event, const std::vector<double> &rans) {
+void achilles::PSMapper::GeneratePoint(Event &event, const std::vector<double> &rans) {
     // Get the dimensions for each component of the PSMapper
     const int hbeamVars = static_cast<int>(hbeam->NDims());
     const int lbeamVars = static_cast<int>(lbeam->NDims());
@@ -18,7 +18,7 @@ void achilles::PSMapper::GeneratePoint(Event& event, const std::vector<double> &
     const std::vector<double> mainRans(rans.end() - mainVars, rans.end());
 
     // Generate the phase space
-	event.reset();
+    event.reset();
     lbeam->GeneratePoint(event, lbeamRans);
     hbeam->GeneratePoint(event, hbeamRans);
     finalstate->GeneratePoint(event, mainRans);
@@ -27,7 +27,7 @@ void achilles::PSMapper::GeneratePoint(Event& event, const std::vector<double> &
     // Mapper<Event>::Print(__PRETTY_FUNCTION__, event, rans);
 }
 
-double achilles::PSMapper::GenerateWeight(const Event& event, std::vector<double> &rans) {
+double achilles::PSMapper::GenerateWeight(const Event &event, std::vector<double> &rans) {
     // Get the dimensions for each component of the PSMapper and create
     // temporary rans vector for each
     const auto hbeamVars = hbeam->NDims();

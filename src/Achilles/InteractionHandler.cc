@@ -14,32 +14,33 @@ using achilles::InteractionHandler;
 using achilles::InteractionResult;
 using achilles::Particle;
 
-double InteractionHandler::TotalCrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
-
-    auto key = std::make_pair(kicked.ID(),hit.ID());
-    auto it = m_interaction_indices.find(key);
-    if(it == m_interaction_indices.end()) {
-        auto msg =
-            fmt::format("Cross section not registered for particles: [{}, {}]", kicked.ID(), hit.ID());
-        throw std::runtime_error(msg);
-    }
-    return m_interactions[it->second]->TotalCrossSection(kicked,remnant,rem_idx,nuc);
-}
-
-std::vector<InteractionResult> InteractionHandler::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
+double InteractionHandler::TotalCrossSection(const Particle &kicked, Particle *remnant,
+                                             size_t rem_idx, const Nucleus *nuc) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
 
     auto key = std::make_pair(kicked.ID(), hit.ID());
     auto it = m_interaction_indices.find(key);
     if(it == m_interaction_indices.end()) {
-        auto msg =
-            fmt::format("Cross section not registered for particles: [{}, {}]", kicked.ID(), hit.ID());
+        auto msg = fmt::format("Cross section not registered for particles: [{}, {}]", kicked.ID(),
+                               hit.ID());
         throw std::runtime_error(msg);
     }
-    return m_interactions[it->second]->CrossSection(kicked,remnant,rem_idx,nuc);
+    return m_interactions[it->second]->TotalCrossSection(kicked, remnant, rem_idx, nuc);
+}
+
+std::vector<InteractionResult> InteractionHandler::CrossSection(const Particle &kicked,
+                                                                Particle *remnant, size_t rem_idx,
+                                                                const Nucleus *nuc) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
+
+    auto key = std::make_pair(kicked.ID(), hit.ID());
+    auto it = m_interaction_indices.find(key);
+    if(it == m_interaction_indices.end()) {
+        auto msg = fmt::format("Cross section not registered for particles: [{}, {}]", kicked.ID(),
+                               hit.ID());
+        throw std::runtime_error(msg);
+    }
+    return m_interactions[it->second]->CrossSection(kicked, remnant, rem_idx, nuc);
 }
 
 std::vector<Particle> InteractionHandler::GenerateMomentum(const Particle &p1, const Particle &p2,

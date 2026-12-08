@@ -22,10 +22,10 @@
 #include "fmt/std.h"
 
 using achilles::Coherent;
+using achilles::DeepInelastic;
 using achilles::HyperonSpectral;
 using achilles::NuclearModel;
 using achilles::QESpectral;
-using achilles::DeepInelastic;
 using Type = achilles::FormFactorInfo::Type;
 
 NuclearModel::NuclearModel(const YAML::Node &config,
@@ -169,9 +169,9 @@ void NuclearModel::TransformQZ(Event &event, const Process &, bool forward) {
     if(forward) {
         FourVector q = event.ExtractQ();
         rotation = q.AlignZ();
-        for(Particle& p:event.Particles()) { p.Rotate(rotation); }
+        for(Particle &p : event.Particles()) { p.Rotate(rotation); }
     } else {
-        for(Particle& p:event.Particles()) { p.RotateBack(rotation); }
+        for(Particle &p : event.Particles()) { p.RotateBack(rotation); }
     }
 }
 
@@ -286,11 +286,11 @@ void NuclearModel::AllowedStates(ProcessInfo &info) const {
         return;
 
     case NuclearMode::DeepInelastic:
-		check_charge();
-		info.m_incoming.push_back(PID::quark());
-		info.m_outgoing.push_back(PID::quark());
-		info.m_dis_hadron_in = PID::nucleon();
-		break;
+        check_charge();
+        info.m_incoming.push_back(PID::quark());
+        info.m_outgoing.push_back(PID::quark());
+        info.m_dis_hadron_in = PID::nucleon();
+        break;
 
     // TODO: Implement remaining cases
     case NuclearMode::ShallowInelastic:
@@ -372,7 +372,7 @@ achilles::NuclearModel::Currents Coherent::CalcCurrents(const std::vector<Partic
                                                         const std::vector<Particle> &,
                                                         const FourVector &qVec,
                                                         const FFInfoMap &ff) const {
-	spdlog::trace("[Coherent] Calculating Currents");
+    spdlog::trace("[Coherent] Calculating Currents");
     auto pIn = had_in[0].Momentum();
     auto pOut = had_out[0].Momentum();
     auto ffVals = EvalFormFactor(-qVec.M2());
@@ -433,7 +433,7 @@ NuclearModel::Currents QESpectral::CalcCurrents(const std::vector<Particle> &had
                                                 const std::vector<Particle> &had_out,
                                                 const std::vector<Particle> &, const FourVector &q,
                                                 const FFInfoMap &ff) const {
-	spdlog::trace("[QESpectral] Calculating Currents");
+    spdlog::trace("[QESpectral] Calculating Currents");
     if(had_in[0].ID() == PID::neutron() && is_hydrogen) return {};
     if(had_in[0].ID() == PID::proton() && is_free_neutron) return {};
 
@@ -531,9 +531,9 @@ NuclearModel::Current QESpectral::HadronicCurrent(const std::array<Spinor, 2> &u
 }
 
 std::string QESpectral::PhaseSpace(PID nuc_id) const {
-	is_hydrogen=nuc_id==PID::hydrogen();
-	is_free_neutron=nuc_id==PID::free_neutron();
-	return (is_hydrogen||is_free_neutron)?Coherent::Name():PSName();
+    is_hydrogen = nuc_id == PID::hydrogen();
+    is_free_neutron = nuc_id == PID::free_neutron();
+    return (is_hydrogen || is_free_neutron) ? Coherent::Name() : PSName();
 }
 
 // TODO: Clean this interface up
@@ -549,7 +549,7 @@ NuclearModel::Currents HyperonSpectral::CalcCurrents(const std::vector<Particle>
                                                      const std::vector<Particle> &,
                                                      const FourVector &q,
                                                      const FFInfoMap &ff) const {
-	spdlog::trace("[HyperonSpectral] Calculating Currents");
+    spdlog::trace("[HyperonSpectral] Calculating Currents");
     if(had_in[0].ID() == PID::neutron() && is_hydrogen) return {};
     if(had_in[0].ID() == PID::proton() && is_free_neutron) return {};
 
@@ -659,36 +659,32 @@ NuclearModel::Current HyperonSpectral::HadronicCurrent(const std::array<Spinor, 
 }
 
 std::string HyperonSpectral::PhaseSpace(PID nuc_id) const {
-	is_hydrogen=nuc_id==PID::hydrogen();
-	is_free_neutron=nuc_id==PID::free_neutron();
-	return (is_hydrogen||is_free_neutron)?Coherent::Name():PSName();
+    is_hydrogen = nuc_id == PID::hydrogen();
+    is_free_neutron = nuc_id == PID::free_neutron();
+    return (is_hydrogen || is_free_neutron) ? Coherent::Name() : PSName();
 }
-
 
 // TODO: Clean this interface up
 DeepInelastic::DeepInelastic(const YAML::Node &config, const YAML::Node &form_factor,
-                       FormFactorBuilder &builder = FormFactorBuilder::Instance())
+                             FormFactorBuilder &builder = FormFactorBuilder::Instance())
     : NuclearModel(form_factor, builder),
       spectral_proton{config["NuclearModel"]["SpectralP"].as<std::string>()},
       spectral_neutron{config["NuclearModel"]["SpectralN"].as<std::string>()} {}
 
-
 std::string DeepInelastic::PhaseSpace(PID nuc_id) const {
-	is_hydrogen=nuc_id==PID::hydrogen();
-	is_free_neutron=nuc_id==PID::free_neutron();
-	return (is_hydrogen||is_free_neutron)?"DISSingleNucleon":PSName();
+    is_hydrogen = nuc_id == PID::hydrogen();
+    is_free_neutron = nuc_id == PID::free_neutron();
+    return (is_hydrogen || is_free_neutron) ? "DISSingleNucleon" : PSName();
 }
-
 
 std::unique_ptr<NuclearModel> DeepInelastic::Construct(const YAML::Node &config) {
-	auto form_factor = LoadFormFactor(config);
-	return std::make_unique<DeepInelastic>(config, form_factor);
+    auto form_factor = LoadFormFactor(config);
+    return std::make_unique<DeepInelastic>(config, form_factor);
 }
 
-
-NuclearModel::Currents DeepInelastic::CalcCurrents(const std::vector<Particle>&,
-												   const std::vector<Particle>&,
-												   const std::vector<Particle>&, const FourVector&,
-												   const FFInfoMap&) const {
-	throw std::runtime_error("DeepInelastic::CalcCurrents(): Only handled by Sherpa Backend");
+NuclearModel::Currents DeepInelastic::CalcCurrents(const std::vector<Particle> &,
+                                                   const std::vector<Particle> &,
+                                                   const std::vector<Particle> &,
+                                                   const FourVector &, const FFInfoMap &) const {
+    throw std::runtime_error("DeepInelastic::CalcCurrents(): Only handled by Sherpa Backend");
 }

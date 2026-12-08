@@ -9,9 +9,9 @@
 
 using namespace achilles;
 
-InteractionResults MesonBaryonInteraction::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus*) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
+InteractionResults MesonBaryonInteraction::CrossSection(const Particle &kicked, Particle *remnant,
+                                                        size_t rem_idx, const Nucleus *) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
 
     int pidm = kicked.ID();
     int pidb = hit.ID(); // Usually the case

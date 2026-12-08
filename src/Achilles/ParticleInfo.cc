@@ -5,9 +5,9 @@
 #include "Achilles/NuclearMass.hh"
 #include "Achilles/System.hh"
 
-#include <cstdlib>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <memory>
 
@@ -181,13 +181,18 @@ std::vector<ParticleInfo> ParticleInfo::Decompose() const {
 }
 
 bool ParticleInfo::IsStable() const noexcept {
-	switch(info->stable) {
-		case 0: return false;
-		case 1: return true;
-		case 2: return !IsAnti();
-		case 3: return IsAnti();
-		default: return false;
-	}
+    switch(info->stable) {
+    case 0:
+        return false;
+    case 1:
+        return true;
+    case 2:
+        return !IsAnti();
+    case 3:
+        return IsAnti();
+    default:
+        return false;
+    }
 }
 
 void ParticleInfo::RegisterContainer(PID id, std::string name, std::vector<PID> members) {

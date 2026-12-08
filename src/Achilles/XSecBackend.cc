@@ -59,41 +59,41 @@ achilles::DefaultBackend::DefaultBackend() {}
 double achilles::DefaultBackend::CrossSection(const Event &event_in, const Process &process) const {
     Event event = event_in;
 
-	spdlog::debug("Pre-Transform:");
-	size_t np=0;
-    for(const Particle& p:event.Particles()) {
-        spdlog::debug(" p{} = ({}, {}, {}, {})", np++,  p.Momentum()[0], p.Momentum()[1], p.Momentum()[2], p.Momentum()[3]);
+    spdlog::debug("Pre-Transform:");
+    size_t np = 0;
+    for(const Particle &p : event.Particles()) {
+        spdlog::debug(" p{} = ({}, {}, {}, {})", np++, p.Momentum()[0], p.Momentum()[1],
+                      p.Momentum()[2], p.Momentum()[3]);
     }
     m_model->TransformFrame(event, process, true);
 
-	spdlog::debug("Post-Transform:");
-	np=0;
-    for(const Particle& p:event.Particles()) {
-        spdlog::debug(" p{} = ({}, {}, {}, {})", np++,  p.Momentum()[0], p.Momentum()[1], p.Momentum()[2], p.Momentum()[3]);
+    spdlog::debug("Post-Transform:");
+    np = 0;
+    for(const Particle &p : event.Particles()) {
+        spdlog::debug(" p{} = ({}, {}, {}, {})", np++, p.Momentum()[0], p.Momentum()[1],
+                      p.Momentum()[2], p.Momentum()[3]);
     }
 
-	const FourVector& p_lepIn=event.leptonIn().Momentum();
-	vParticles leptonsOut,hadronsIn,hadronsOut,spectators;
-	for(const Particle& part:event.Particles()) {
-		if(part.endVertex()==0) {
-			if(!part.ID().IsLepton())
-				hadronsIn.push_back(part);
-		} else if(part.startVertex()==0) {
-			if(part.ID().IsLepton())
-				leptonsOut.push_back(part);
-			else
-				hadronsOut.push_back(part);
-		} else if(part.Status()==ParticleStatus::spectator)
-			spectators.push_back(part);
-	}
+    const FourVector &p_lepIn = event.leptonIn().Momentum();
+    vParticles leptonsOut, hadronsIn, hadronsOut, spectators;
+    for(const Particle &part : event.Particles()) {
+        if(part.endVertex() == 0) {
+            if(!part.ID().IsLepton()) hadronsIn.push_back(part);
+        } else if(part.startVertex() == 0) {
+            if(part.ID().IsLepton())
+                leptonsOut.push_back(part);
+            else
+                hadronsOut.push_back(part);
+        } else if(part.Status() == ParticleStatus::spectator)
+            spectators.push_back(part);
+    }
 
-    const ProcessInfo& process_info = process.Info();
+    const ProcessInfo &process_info = process.Info();
 
     std::pair<PID, PID> leptons{process_info.Beam(), process_info.m_outgoing[0]};
     auto lcurrent_calculator = m_currents.at(leptons);
 
-    auto lepton_current =
-        lcurrent_calculator.CalcCurrents(p_lepIn, leptonsOut[0].Momentum());
+    auto lepton_current = lcurrent_calculator.CalcCurrents(p_lepIn, leptonsOut[0].Momentum());
 
     // TODO: Handle the case for MEC, RES, and DIS
     NuclearModel::FFInfoMap ff_info;
@@ -101,7 +101,7 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
         ff_info[boson.first] = form_factors.at({process_info.m_incoming[1], boson.first});
     }
     FourVector q = p_lepIn - leptonsOut[0].Momentum();
-    auto hadron_current = m_model->CalcCurrents(hadronsIn,hadronsOut,spectators, q, ff_info);
+    auto hadron_current = m_model->CalcCurrents(hadronsIn, hadronsOut, spectators, q, ff_info);
 
     double amps2 = 0;
 
@@ -118,7 +118,7 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
             }
         }
     } else {
-        auto hadron_current2 = m_model->CalcCurrents(hadronsIn,hadronsOut,spectators, q, ff_info);
+        auto hadron_current2 = m_model->CalcCurrents(hadronsIn, hadronsOut, spectators, q, ff_info);
         for(const auto &lcurrent : lepton_current) {
             auto boson = lcurrent.first;
             if(hadron_current.find(boson) == hadron_current.end() ||
@@ -141,10 +141,10 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
 
     if(std::isnan(amps2)) amps2 = 0;
 
-    double flux = FluxFactor(p_lepIn,hadronsIn[0].Momentum(), process_info);
+    double flux = FluxFactor(p_lepIn, hadronsIn[0].Momentum(), process_info);
     size_t nprotons = event.CurrentNucleus()->NProtons();
     size_t nneutrons = event.CurrentNucleus()->NNeutrons();
-    double initial_wgt = InitialStateFactor(nprotons, nneutrons,hadronsIn,spectators);
+    double initial_wgt = InitialStateFactor(nprotons, nneutrons, hadronsIn, spectators);
     spdlog::debug("flux = {}, initial_wgt = {}, amps2 = {}", flux, initial_wgt,
                   amps2 * SpinAvg(process_info));
     double xsec = amps2 * flux * initial_wgt * SpinAvg(process_info) * event.Weight();
@@ -152,7 +152,7 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
         spdlog::warn("Got nan for xsec, setting to 0");
         xsec = 0;
     }
-	spdlog::debug("xsec: {}",xsec);
+    spdlog::debug("xsec: {}", xsec);
     return xsec;
 }
 
@@ -224,7 +224,7 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
     Event event = event_in;
     m_model->TransformFrame(event, process, true);
 
-    const ProcessInfo& process_info = process.Info();
+    const ProcessInfo &process_info = process.Info();
     auto lepton_current = CalcLeptonCurrents(event_in, process_info);
 
     // TODO: Handle the case for MEC, RES, and DIS
@@ -233,8 +233,9 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
         ff_info[boson.first] = p_sherpa->FormFactors(process_info.m_hadronic.first[0], boson.first);
     }
     FourVector q = event.LeptonsIn()[0].Momentum();
-    for(const Particle& part:event.LeptonsOut()) q -= part.Momentum();
-    auto hadron_current = m_model->CalcCurrents(event.HadronsIn(), event.HadronsOut(), event.Spectators(), q, ff_info);
+    for(const Particle &part : event.LeptonsOut()) q -= part.Momentum();
+    auto hadron_current = m_model->CalcCurrents(event.HadronsIn(), event.HadronsOut(),
+                                                event.Spectators(), q, ff_info);
 
     // Setup handling of spin decays
     const size_t nlep_spins = lepton_current.begin()->second.size();
@@ -265,20 +266,22 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
     }
     p_sherpa->FillAmplitudes(spin_amps);
 
-    auto flux = FluxFactor(event.LeptonsIn()[0].Momentum(), event.HadronsIn()[0].Momentum(), process_info);
+    auto flux =
+        FluxFactor(event.LeptonsIn()[0].Momentum(), event.HadronsIn()[0].Momentum(), process_info);
     size_t nprotons = event.CurrentNucleus()->NProtons();
     size_t nneutrons = event.CurrentNucleus()->NNeutrons();
-    auto initial_wgt = InitialStateFactor(nprotons, nneutrons, event.HadronsIn(), event.Spectators());
+    auto initial_wgt =
+        InitialStateFactor(nprotons, nneutrons, event.HadronsIn(), event.Spectators());
     spdlog::debug("flux = {}, initial_wgt = {}, amps2 = {}, ps_weight = {}", flux, initial_wgt,
                   amps2 * SpinAvg(process_info), event.Weight());
     return amps2 * flux * initial_wgt * SpinAvg(process_info) * event.Weight();
 }
 
 achilles::Currents
-achilles::SherpaLeptonicBackend::CalcLeptonCurrents(const Event& event,
+achilles::SherpaLeptonicBackend::CalcLeptonCurrents(const Event &event,
                                                     const ProcessInfo &info) const {
     spdlog::trace("Converting momenta to Sherpa format");
-	cptrParticles parts=event.allParticles();
+    cptrParticles parts = event.allParticles();
     // TODO: Move adapter code into Sherpa interface code
     std::vector<std::array<double, 4>> mom(parts.size());
     std::vector<long> pids(info.m_mom_map.size());
@@ -313,7 +316,8 @@ void achilles::SherpaLeptonicBackend::SetupChannels(const ProcessInfo &process_i
                                                     std::shared_ptr<Beam> beam,
                                                     Integrand<Event> &integrand, PID nuc_id) {
     auto masses = process_info.Masses();
-    std::vector<std::unique_ptr<PHASIC::Channels>> channels = p_sherpa->GenerateChannels(process_info.Ids());
+    std::vector<std::unique_ptr<PHASIC::Channels>> channels =
+        p_sherpa->GenerateChannels(process_info.Ids());
     size_t count = 0;
     for(auto &chan : channels) {
         Channel<Event> channel =
@@ -349,8 +353,8 @@ void achilles::SherpaFullBackend::AddProcess(Process &process) {
 }
 
 double achilles::SherpaFullBackend::CrossSection(const Event &event, const Process &process) const {
-	cptrParticles parts=event.allParticles();
-    const ProcessInfo& info = process.Info();
+    cptrParticles parts = event.allParticles();
+    const ProcessInfo &info = process.Info();
     // TODO: Move adapter code into Sherpa interface code
     std::vector<std::array<double, 4>> mom(parts.size());
     std::vector<long> pids(parts.size());
@@ -371,7 +375,8 @@ double achilles::SherpaFullBackend::CrossSection(const Event &event, const Proce
     spdlog::trace("|M|^2 = {}", amps2);
     if(std::isnan(amps2)) amps2 = 0;
 
-    if(std::abs((event.HadronsOut()[0].Momentum() + event.HadronsOut()[1].Momentum()).M() - 1232) < 100) {
+    if(std::abs((event.HadronsOut()[0].Momentum() + event.HadronsOut()[1].Momentum()).M() - 1232) <
+       100) {
         spdlog::debug("Hit Delta resonance");
     }
     if(std::abs((event.HadronsOut()[0].Momentum() + event.HadronsOut()[1].Momentum()).M()) > 1500) {
@@ -380,7 +385,8 @@ double achilles::SherpaFullBackend::CrossSection(const Event &event, const Proce
     auto flux = FluxFactor(event.LeptonsIn()[0].Momentum(), event.HadronsIn()[0].Momentum(), info);
     size_t nprotons = event.CurrentNucleus()->NProtons();
     size_t nneutrons = event.CurrentNucleus()->NNeutrons();
-    auto initial_wgt = InitialStateFactor(nprotons, nneutrons, event.HadronsIn(), event.Spectators());
+    auto initial_wgt =
+        InitialStateFactor(nprotons, nneutrons, event.HadronsIn(), event.Spectators());
     spdlog::debug("flux = {}, initial_wgt = {}, amps2 = {}", flux, initial_wgt, amps2);
     return amps2 * flux * initial_wgt * event.Weight();
 }

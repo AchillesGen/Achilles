@@ -545,12 +545,12 @@ void achilles::SherpaInterface::AddHistoryNode(ATOOLS::Blob *blob, EventHistory 
                                                EventVertex::StatusCode status) {
     auto sherpa_in = blob->GetInParticles();
     auto sherpa_out = blob->GetOutParticles();
-    size_t vertex=history.addVertex({},status);
+    size_t vertex = history.addVertex({}, status);
     for(const auto &part : sherpa_in)
-		history.addParticle(ToAchilles(part, true),achilles::Particle::OPEN_END,vertex);
+        history.addParticle(ToAchilles(part, true), achilles::Particle::OPEN_END, vertex);
     for(const auto &part : sherpa_out) {
         bool is_intermediate = (part->DecayBlob() != nullptr);
-        history.addParticle(ToAchilles(part, false, is_intermediate),vertex);
+        history.addParticle(ToAchilles(part, false, is_intermediate), vertex);
     }
 }
 
@@ -564,7 +564,7 @@ void achilles::SherpaInterface::MergeIntoExistingPrimary(ATOOLS::Blob *blob,
         // Match by PID, then by closest 4-momentum (handles the off-shell case).
         Particle *best_match = nullptr;
         double best_diff = std::numeric_limits<double>::max();
-        for(Particle& prim_part:history.particlesOut(primary_node)) {
+        for(Particle &prim_part : history.particlesOut(primary_node)) {
             if(prim_part.ID() != achilles_part.ID()) continue;
             auto delta = prim_part.Momentum() - achilles_part.Momentum();
             double diff = std::abs(delta.E()) + std::abs(delta.Px()) + std::abs(delta.Py()) +

@@ -24,8 +24,7 @@ PSBuilder &PSBuilder::Beam(std::shared_ptr<achilles::Beam> beam) {
 }
 
 PSBuilder &PSBuilder::Hadron(const std::string &mode) {
-    phase_space->hbeam = Factory<HadronicBeamMapper, const ProcessInfo &>
-		::Initialize(mode,m_info);
+    phase_space->hbeam = Factory<HadronicBeamMapper, const ProcessInfo &>::Initialize(mode, m_info);
     return *this;
 }
 
@@ -33,7 +32,8 @@ PSBuilder &PSBuilder::FinalState(const std::string &channel,
                                  std::optional<double> gauge_boson_mass) {
     phase_space->finalstate =
         Factory<FinalStateMapper, std::vector<double>>::Initialize(channel, m_info.Masses());
-    if(gauge_boson_mass.has_value()) phase_space->finalstate->SetGaugeBosonMass(gauge_boson_mass.value());
+    if(gauge_boson_mass.has_value())
+        phase_space->finalstate->SetGaugeBosonMass(gauge_boson_mass.value());
     return *this;
 }
 
@@ -41,12 +41,14 @@ PSBuilder &PSBuilder::FinalState(const std::string &channel,
 PSBuilder &PSBuilder::SherpaFinalState(const std::string &channel) {
     auto sherpaMap =
         Factory<PHASIC::Channels, std::vector<double>>::Initialize(channel, m_info.Masses());
-    phase_space->finalstate = std::make_unique<SherpaMapper>(m_nlep + m_nhad - 2, std::move(sherpaMap));
+    phase_space->finalstate =
+        std::make_unique<SherpaMapper>(m_nlep + m_nhad - 2, std::move(sherpaMap));
     return *this;
 }
 
 PSBuilder &PSBuilder::GenFinalState(std::unique_ptr<PHASIC::Channels> channel) {
-    phase_space->finalstate = std::make_unique<SherpaMapper>(m_nlep + m_nhad - 2, std::move(channel));
+    phase_space->finalstate =
+        std::make_unique<SherpaMapper>(m_nlep + m_nhad - 2, std::move(channel));
     return *this;
 }
 #endif

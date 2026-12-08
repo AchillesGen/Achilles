@@ -53,9 +53,9 @@ NucleonNucleon::AllowedResonanceStates(const Particle &particle1, const Particle
     return allowed_states;
 }
 
-InteractionResults NucleonNucleon::CrossSection(
-		const Particle& kicked,Particle* remnant,size_t rem_idx,const Nucleus* nuc) const {
-    const Particle& hit=remnant->SubParts()[rem_idx];
+InteractionResults NucleonNucleon::CrossSection(const Particle &kicked, Particle *remnant,
+                                                size_t rem_idx, const Nucleus *nuc) const {
+    const Particle &hit = remnant->SubParts()[rem_idx];
     InteractionResults results;
     double sqrts = (kicked.Momentum() + hit.Momentum()).M() / 1_GeV;
     ThreeVector boostCM = (kicked.Momentum() + hit.Momentum()).BoostVector();
@@ -70,8 +70,8 @@ InteractionResults NucleonNucleon::CrossSection(
     // TODO: Extend to other resonances
     // Delta component
     // Compute density of nucleons
-    double rho = nuc->ProtonRho(hit.Position().Magnitude()) +
-               nuc->NeutronRho(hit.Position().Magnitude());
+    double rho =
+        nuc->ProtonRho(hit.Position().Magnitude()) + nuc->NeutronRho(hit.Position().Magnitude());
     double suppression = exp(-exp_sup * rho / Constant::rho0);
     auto allowed_resonances = AllowedResonanceStates(kicked, hit);
     for(const auto &[res_id, nucleon_id] : allowed_resonances) {

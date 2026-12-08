@@ -93,7 +93,8 @@ void NuHepMCWriter::WriteHeader(const std::string &filename,
                  {NuHepMC::VertexStatus::Beam,
                   {"Beam", "The vertex defining a beam particle from a flux"}},
                  {NuHepMC::VertexStatus::NucleonSeparation,
-                  {"TargetNucleonSeparation", "Separation of a nucleon incoming to the Primary Interaction"}},
+                  {"TargetNucleonSeparation",
+                   "Separation of a nucleon incoming to the Primary Interaction"}},
                  {NuHepMC::VertexStatus::Decay, {"Decay", "A vertex used in a decay chain"}},
                  {NuHepMC::VertexStatus::Escape,
                   {"Escape", "A nucleon paying its removal energy to leave the nucleus"}},
@@ -101,10 +102,13 @@ void NuHepMCWriter::WriteHeader(const std::string &filename,
                   {"Capture", "A nucleon reabsorbed into the nuclear remnant"}},
                  {NuHepMC::VertexStatus::Shower, {"Shower", "Vertex used in a shower"}},
                  {NuHepMC::VertexStatus::Propagation, {"Propagation", "Propagation"}},
-                 {NuHepMC::VertexStatus::CascadeHit, {"CascadeHit", "Multiple particles scattering in the cascade"}},
-				 {NuHepMC::VertexStatus::CascadeNucleonSeparation,
-				  {"CascadeNucleonSeparation", "Separation of a nucleon about to be struck in the cascade"}},
-				 {NuHepMC::VertexStatus::ExtractQuark, {"ExtractQuark", "Select a quark from the quark sea in a DIS process"}},
+                 {NuHepMC::VertexStatus::CascadeHit,
+                  {"CascadeHit", "Multiple particles scattering in the cascade"}},
+                 {NuHepMC::VertexStatus::CascadeNucleonSeparation,
+                  {"CascadeNucleonSeparation",
+                   "Separation of a nucleon about to be struck in the cascade"}},
+                 {NuHepMC::VertexStatus::ExtractQuark,
+                  {"ExtractQuark", "Select a quark from the quark sea in a DIS process"}},
              });
 
     // List all possible particle status codes
@@ -207,10 +211,10 @@ int ToNuHepMC(achilles::EventVertex::StatusCode status) {
         return NuHepMC::VertexStatus::Capture;
     case achilles::EventVertex::StatusCode::shower:
         return NuHepMC::VertexStatus::Shower;
-	case achilles::EventVertex::StatusCode::cascade_split:
-		return NuHepMC::VertexStatus::CascadeNucleonSeparation;
-	case achilles::EventVertex::StatusCode::extract_quark:
-		return NuHepMC::VertexStatus::ExtractQuark;
+    case achilles::EventVertex::StatusCode::cascade_split:
+        return NuHepMC::VertexStatus::CascadeNucleonSeparation;
+    case achilles::EventVertex::StatusCode::extract_quark:
+        return NuHepMC::VertexStatus::ExtractQuark;
     }
     return -1;
 }
@@ -234,16 +238,16 @@ struct NuHepMCVisitor : achilles::HistoryVisitor {
     std::map<achilles::Particle, GenParticlePtr, NuHepMCVisitor::compare> converted;
     std::vector<GenParticlePtr> beamparticles;
     NuHepMCVisitor() : evt(Units::MEV, Units::MM), beamparticles(2) {}
-    void visit(achilles::Event& event,size_t vertexIdx) {
-		spdlog::trace("Visiting node {}",vertexIdx);
-		achilles::EventVertex* node=event.vertex(vertexIdx);
-        const achilles::ThreeVector& position = node->Position();
+    void visit(achilles::Event &event, size_t vertexIdx) {
+        spdlog::trace("Visiting node {}", vertexIdx);
+        achilles::EventVertex *node = event.vertex(vertexIdx);
+        const achilles::ThreeVector &position = node->Position();
         HepMC3::FourVector vertex_pos{position.X(), position.Y(), position.Z(), 0};
         vertex_pos *= to_mm;
         GenVertexPtr vertex = std::make_shared<GenVertex>(vertex_pos);
         vertex->set_status(ToNuHepMC(node->Status()));
-        for(const achilles::Particle& part:event.particlesIn(vertexIdx)) {
-			spdlog::trace("Particle In: {}",part);
+        for(const achilles::Particle &part : event.particlesIn(vertexIdx)) {
+            spdlog::trace("Particle In: {}", part);
             GenParticlePtr particle;
             if(converted.count(part) > 0) {
                 particle = converted[part];
@@ -258,8 +262,8 @@ struct NuHepMCVisitor : achilles::HistoryVisitor {
             }
             vertex->add_particle_in(particle);
         }
-        for(const achilles::Particle& part:event.particlesOut(vertexIdx)) {
-			spdlog::trace("Particle Out: {}",part);
+        for(const achilles::Particle &part : event.particlesOut(vertexIdx)) {
+            spdlog::trace("Particle Out: {}", part);
             GenParticlePtr particle;
             if(converted.count(part) > 0) {
                 particle = converted[part];
@@ -273,13 +277,13 @@ struct NuHepMCVisitor : achilles::HistoryVisitor {
     }
 };
 
-void NuHepMCWriter::Write(achilles::Event& event) {
+void NuHepMCWriter::Write(achilles::Event &event) {
     spdlog::debug("Writing out event");
     constexpr double to_mm = 1e-12;
     constexpr double nb_to_pb = 1000;
 
     // Update cumulative results, but skip writing if weight is zero
-	// Note: "results+=0" still does something, do not move this
+    // Note: "results+=0" still does something, do not move this
     results += event.Weight() * nb_to_pb;
     spdlog::trace("Event weight = {}", event.Weight());
     if(event.Weight() == 0) { return; }

@@ -21,12 +21,13 @@ class PionAbsorption : public Interaction {
     PionAbsorption() = default;
     PionAbsorption(const YAML::Node &);
 
-    InteractionResults CrossSection(const Particle&,Particle*,size_t,const Nucleus*) const override;
+    InteractionResults CrossSection(const Particle &, Particle *, size_t,
+                                    const Nucleus *) const override;
 
     std::vector<std::pair<PID, PID>> InitialStates() const override;
 
   protected:
-    virtual bool AllowedAbsorption(const vParticles&,const Particle&,size_t) const = 0;
+    virtual bool AllowedAbsorption(const vParticles &, const Particle &, size_t) const = 0;
 
     OsetCrossSection Oset; // Contains Oset absorption cross sections
 
@@ -73,8 +74,8 @@ class PionAbsorptionOneStep : public PionAbsorption, RegistrableInteraction<Pion
                                            Random &) const override;
 
   private:
-    std::pair<size_t, size_t> FindClosest(const vParticles&,size_t) const;
-    bool AllowedAbsorption(const vParticles&,const Particle&,size_t) const override;
+    std::pair<size_t, size_t> FindClosest(const vParticles &, size_t) const;
+    bool AllowedAbsorption(const vParticles &, const Particle &, size_t) const override;
 };
 
 class PionAbsorptionTwoStep : public PionAbsorption, RegistrableInteraction<PionAbsorptionTwoStep> {
@@ -105,8 +106,8 @@ class PionAbsorptionTwoStep : public PionAbsorption, RegistrableInteraction<Pion
                                            Random &) const override;
 
   private:
-    //bool CheckHistory(Event &) const;
-    bool AllowedAbsorption(const vParticles&,const Particle&,size_t) const override;
+    // bool CheckHistory(Event &) const;
+    bool AllowedAbsorption(const vParticles &, const Particle &, size_t) const override;
 };
 
 } // namespace achilles
