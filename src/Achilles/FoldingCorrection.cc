@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <tuple>
 
 using achilles::FoldingCorrection;
 
@@ -30,10 +31,28 @@ FoldingCorrection::Mode FoldingCorrection::ParseMode(const std::string &name) {
                              " (expected Full, Limited or Collided)");
 }
 
+FoldingCorrection::Method FoldingCorrection::ParseMethod(const std::string &name) {
+    if(name == "Table") return Method::Table;
+    if(name == "Event") return Method::Event;
+    throw std::runtime_error("FoldingCorrection: unknown method " + name +
+                             " (expected Table or Event)");
+}
+
+FoldingCorrection::PionMode FoldingCorrection::ParsePionMode(const std::string &name) {
+    if(name == "Skip") return PionMode::Skip;
+    if(name == "Nucleon") return PionMode::Nucleon;
+    if(name == "Fold") return PionMode::Fold;
+    throw std::runtime_error("FoldingCorrection: unknown pion mode " + name +
+                             " (expected Skip, Nucleon or Fold)");
+}
+
 FoldingCorrection::FoldingCorrection(Mode mode, double max_delta, std::size_t paths_per_bin,
-                                     std::size_t npauli)
-    : m_mode{mode}, m_max_delta{max_delta}, m_paths{paths_per_bin}, m_npauli{npauli},
-      m_radii{0, 0.75, 1.25, 1.75, 2.25, 2.75, 3.5} {
+                                     std::size_t npauli, Method method, double width,
+                                     PionMode pions)
+    : m_mode{mode}, m_method{method}, m_max_delta{max_delta}, m_width{width}, m_pions{pions},
+      m_paths{paths_per_bin}, m_npauli{npauli}, m_radii{0, 0.75, 1.25, 1.75, 2.25, 2.75, 3.5} {
+    if(pions == PionMode::Fold && method != Method::Event)
+        throw std::runtime_error("FoldingCorrection: pion broadening needs Method Event");
     const auto nt = static_cast<std::size_t>(tmax / dt) + 1;
     for(std::size_t k = 0; k < nt; ++k) m_times.push_back(static_cast<double>(k) * dt);
     m_offsets.push_back(0);
@@ -173,8 +192,113 @@ double FoldingCorrection::Delta(const Ensemble &ens, double t1, double delta_max
     return sign * std::min(Quantile(ens, c), delta_max);
 }
 
-double FoldingCorrection::Apply(Cascade &cascade, Event &event, std::size_t idx,
-                                const Particle &primary) {
+std::optional<std::size_t> FoldingCorrection::Target(const Event &event) const {
+    std::vector<std::size_t> nucleons;
+    std::size_t others = 0, pions = 0;
+    const auto &hadrons = event.Hadrons();
+    for(std::size_t i = 0; i < hadrons.size(); ++i) {
+        if(!hadrons[i].IsPropagating()) continue;
+        if(hadrons[i].Info().IsNucleon())
+            nucleons.push_back(i);
+        else if(hadrons[i].Info().IsPion())
+            ++pions;
+        else
+            ++others;
+    }
+    if(nucleons.size() != 1 || others > 0 || (pions > 0 && m_pions == PionMode::Skip))
+        return std::nullopt;
+    return nucleons[0];
+}
+
+std::pair<double, double>
+FoldingCorrection::PathDelta(const std::vector<Cascade::PairFactor> &factors,
+                             const Cascade::FirstCollision *hit, std::size_t source,
+                             double delta_max) const {
+    const std::size_t n = factors.size();
+    if(n == 0 || delta_max <= 0) return {0, 1};
+    std::vector<double> S(n + 1, 1);
+    for(std::size_t k = 0; k < n; ++k) S[k + 1] = S[k] * factors[k].keep;
+    const double ainf = std::sqrt(S[n]);
+    if(ainf >= 1) return {0, 1};
+
+    // Uniform shared with the cascade outcome: (S_k, S_{k-1}] for a first collision at pair k
+    double lo = 0, hi = S[n];
+    if(hit) {
+        const auto pair = std::find_if(factors.begin(), factors.end(), [&](const auto &f) {
+            return f.source == source && f.target == hit->target;
+        });
+        const auto k = static_cast<std::size_t>(pair - factors.begin());
+        if(k < n) {
+            lo = S[k + 1];
+            hi = S[k];
+        } else { // partner off the list (P = 0 there): S at the collision time
+            std::size_t m = 0;
+            while(m < n && factors[m].time <= hit->time) ++m;
+            lo = hi = S[m];
+        }
+    }
+    const double U = lo + Random::Instance().Uniform(0.0, 1.0) * (hi - lo);
+    if(U < ainf) return {0, 1};
+
+    // Smoothed steps (closed form): F(D) = sum_j c_j exp(-D^2 s_j^2/2) sin(D t_j)/(pi D)
+    struct Term {
+        double c, t, s;
+    };
+    std::vector<Term> terms;
+    double smin = std::numeric_limits<double>::infinity(), tlast = 0;
+    for(std::size_t j = 0; j < n; ++j) {
+        const double w = std::sqrt(S[j]) - std::sqrt(S[j + 1]);
+        if(!(w > 0)) continue;
+        const double t = std::max(factors[j].time, 1e-3);
+        const double s = std::min(factors[j].width, t / 3);
+        terms.push_back({w / std::erf(t / (std::sqrt(2.0) * s)), t, s});
+        smin = std::min(smin, s);
+        tlast = std::max(tlast, t);
+    }
+    auto F = [&](double delta) { // per MeV
+        const double om = delta / Constant::HBARC;
+        double f = 0;
+        for(const auto &term : terms) {
+            const double x = om * term.t;
+            const double sinc = std::abs(x) < 1e-6 ? term.t : std::sin(x) / om;
+            f += term.c * std::exp(-0.5 * om * om * term.s * term.s) * sinc;
+        }
+        return f / (M_PI * Constant::HBARC);
+    };
+
+    // |F| and F on a uniform grid in |Delta| (both signs), out to the bound or where the
+    // smoothing has killed every term
+    const double dmax = std::min({delta_max, 4000.0, 7 * Constant::HBARC / smin});
+    const double step = std::min(4.0, M_PI * Constant::HBARC / (16 * tlast));
+    const auto ngrid = static_cast<std::size_t>(std::ceil(dmax / step)) + 1;
+    if(ngrid < 2) return {0, 1};
+    std::vector<double> grid(ngrid), values(ngrid), Q(ngrid, 0);
+    double integral = 0;
+    for(std::size_t i = 0; i < ngrid; ++i) {
+        grid[i] = std::min(static_cast<double>(i) * step, dmax);
+        values[i] = F(grid[i]);
+        if(i == 0) continue;
+        const double dd = 2 * (grid[i] - grid[i - 1]);
+        Q[i] = Q[i - 1] + 0.5 * (std::abs(values[i - 1]) + std::abs(values[i])) * dd;
+        integral += 0.5 * (values[i - 1] + values[i]) * dd;
+    }
+    const double L = Q.back();
+    if(!(L > 0) || !(integral > 0)) return {0, 1};
+
+    // Comonotone within the path: early amplitude decay (U near 1) gets the large |Delta|
+    const double target = (U - ainf) / (1 - ainf) * L;
+    auto it = std::lower_bound(Q.begin(), Q.end(), target);
+    const auto i = std::clamp<std::size_t>(static_cast<std::size_t>(it - Q.begin()), 1, ngrid - 1);
+    const double f = (target - Q[i - 1]) / std::max(1e-300, Q[i] - Q[i - 1]);
+    const double delta = grid[i - 1] + std::clamp(f, 0.0, 1.0) * (grid[i] - grid[i - 1]);
+    const double sign = Random::Instance().Uniform(0.0, 1.0) < 0.5 ? -1 : 1;
+    const double weight = (F(delta) < 0 ? -1 : 1) * L / integral;
+    return {sign * delta, weight};
+}
+
+double FoldingCorrection::Apply(Cascade &cascade, Event &event, const Event &initial,
+                                std::size_t idx) {
+    const Particle &primary = initial.Hadrons()[idx];
     const auto &nucleus = event.CurrentNucleus();
     if(!nucleus || !primary.Info().IsNucleon()) return 0;
     const double p = primary.Momentum().P();
@@ -184,9 +308,25 @@ double FoldingCorrection::Apply(Cascade &cascade, Event &event, std::size_t idx,
     if(auto potential = nucleus->GetPotential())
         shift = potential->operator()(p, primary.Position().Magnitude()).rvector;
 
+    // Lines that broaden: the nucleon, and with PionMode Fold the pions of the vertex
+    std::vector<std::size_t> sources{idx};
+    if(m_pions == PionMode::Fold)
+        for(std::size_t i = 0; i < initial.Hadrons().size(); ++i)
+            if(initial.Hadrons()[i].IsPropagating() && initial.Hadrons()[i].Info().IsPion())
+                sources.push_back(i);
+
+    // The cascade outcome: the earliest first collision among them
     const auto &first = cascade.FirstCollisions();
-    const auto hit = first.find(idx);
-    const double t1 = hit == first.end() ? -1 : hit->second.time;
+    const Cascade::FirstCollision *hit = nullptr;
+    std::size_t hit_source = idx;
+    for(const auto source : sources) {
+        const auto it = first.find(source);
+        if(it != first.end() && (!hit || it->second.time < hit->time)) {
+            hit = &it->second;
+            hit_source = source;
+        }
+    }
+    const double t1 = hit ? hit->time : -1;
 
     double delta_max = m_max_delta;
     if(m_mode != Mode::Full) {
@@ -206,12 +346,31 @@ double FoldingCorrection::Apply(Cascade &cascade, Event &event, std::size_t idx,
         if(delta_max < 0) return 0;
     }
     if(m_mode == Mode::Collided)
-        delta_max =
-            hit == first.end() ? 0 : std::min(delta_max, std::max(0.0, hit->second.energy_loss));
+        delta_max = hit ? std::min(delta_max, std::max(0.0, hit->energy_loss)) : 0;
 
-    const auto *ens = Table(cascade, nucleus, primary);
-    const double offset = shift + (ens ? Delta(*ens, t1, delta_max) : 0);
-    return ShiftLepton(event, offset) ? offset : 0;
+    double delta = 0, weight = 1;
+    if(m_method == Method::Event) {
+        Event path = initial;
+        std::vector<Cascade::PairFactor> factors;
+        for(const auto source : sources) {
+            const double velocity = initial.Hadrons()[source].Beta().Magnitude();
+            if(!(velocity > 0)) continue;
+            for(auto factor : cascade.SurvivalFactors(path, nucleus.get(), source, m_npauli)) {
+                factor.width = (m_width > 0 ? m_width : factor.width) / velocity; // fm/c
+                factors.push_back(factor);
+            }
+        }
+        std::sort(factors.begin(), factors.end(),
+                  [](const auto &a, const auto &b) { return a.time < b.time; });
+        std::tie(delta, weight) = PathDelta(factors, hit, hit_source, delta_max);
+    } else {
+        const auto *ens = Table(cascade, nucleus, primary);
+        delta = ens ? Delta(*ens, t1, delta_max) : 0;
+    }
+    const double offset = shift + delta;
+    if(!ShiftLepton(event, offset)) return 0;
+    event.Weight() *= weight;
+    return offset;
 }
 
 bool FoldingCorrection::ShiftLepton(Event &event, double offset) {

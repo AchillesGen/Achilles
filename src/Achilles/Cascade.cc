@@ -959,13 +959,19 @@ void Cascade::VetoEvolve(Event &event) {
         // Same comparison as Interacted, so a NaN probability never interacts
         if(!(Random::Instance().Uniform(0.0, 1.0) < probability(dist2, xsec / 10))) continue;
         const double energy_in = particles[trial.idx].Momentum().E();
+        const bool nucleon_in = particles[trial.idx].Info().IsNucleon();
         FinalizeMomentum(event, particles, trial.idx, trial.target);
         if(particles[trial.idx].Status() == ParticleStatus::interacted &&
            kickedIdxs.count(trial.idx) > 0) {
-            double leading = 0;
-            for(size_t k = nbefore; k < particles.size(); ++k)
-                leading = std::max(leading, particles[k].Momentum().E());
-            m_first_collision.emplace(trial.idx, FirstCollision{trial.time, energy_in - leading});
+            // Leading outgoing nucleon (pion) for a nucleon (pion); none, e.g. absorption: at rest
+            double leading = particles[trial.idx].Info().Mass();
+            for(size_t k = nbefore; k < particles.size(); ++k) {
+                const auto &info = particles[k].Info();
+                if(nucleon_in ? info.IsNucleon() : info.IsPion())
+                    leading = std::max(leading, particles[k].Momentum().E());
+            }
+            m_first_collision.emplace(
+                trial.idx, FirstCollision{trial.time, energy_in - leading, trial.target});
         }
         for(size_t k = nbefore; k < particles.size(); ++k) add_channels(k, trial.time);
     }
@@ -991,13 +997,26 @@ void Cascade::VetoEvolve(Event &event) {
 
 std::vector<double> Cascade::SurvivalProfile(Event &event, Nucleus *nucleus, size_t idx,
                                              const std::vector<double> &times, size_t npauli) {
+    const auto factors = SurvivalFactors(event, nucleus, idx, npauli);
+    std::vector<double> survival(times.size(), 1);
+    for(size_t k = 0; k < times.size(); ++k) {
+        for(const auto &factor : factors) {
+            if(factor.time > times[k]) break;
+            survival[k] *= factor.keep;
+        }
+    }
+    return survival;
+}
+
+std::vector<Cascade::PairFactor> Cascade::SurvivalFactors(Event &event, Nucleus *nucleus,
+                                                          size_t idx, size_t npauli) {
     m_nucleus = nucleus;
     const Particles &particles = event.Hadrons();
     const Particle &part = particles[idx];
     const ThreeVector pos = part.Position(), beta = part.Beta();
     const double b2 = beta.Magnitude2(), radius = m_nucleus->Radius();
-    std::vector<double> survival(times.size(), 1);
-    if(b2 <= 0) return survival;
+    std::vector<PairFactor> factors;
+    if(b2 <= 0) return factors;
 
     double t_exit = 0;
     const double pb = pos.Dot(beta), disc = pb * pb - b2 * (pos.Magnitude2() - radius * radius);
@@ -1006,8 +1025,6 @@ std::vector<double> Cascade::SurvivalProfile(Event &event, Nucleus *nucleus, siz
     const double t_start = formed ? 0 : part.FormationZone();
     const bool pauli = m_nucleus->ID() != PID::hydrogen() && m_nucleus->ID() != PID::free_neutron();
 
-    // (closest-approach time, probability that this pair does not collide)
-    std::vector<std::pair<double, double>> factors;
     for(size_t j = 0; j < particles.size(); ++j) {
         if(particles[j].Status() != ParticleStatus::background) continue;
         const double tca = (particles[j].Position() - pos).Dot(beta) / b2;
@@ -1015,7 +1032,8 @@ std::vector<double> Cascade::SurvivalProfile(Event &event, Nucleus *nucleus, siz
         Particle moved = part;
         moved.Propagate(tca);
         const double dist2 = (particles[j].Position() - moved.Position()).Magnitude2();
-        const double prob = probability(dist2, GetXSec(event, idx, j) / 10);
+        const double sigma = GetXSec(event, idx, j) / 10;
+        const double prob = probability(dist2, sigma);
         if(!(prob > 0)) continue;
 
         double allowed = 1;
@@ -1033,15 +1051,10 @@ std::vector<double> Cascade::SurvivalProfile(Event &event, Nucleus *nucleus, siz
             }
             allowed = static_cast<double>(nallowed) / static_cast<double>(npauli);
         }
-        factors.emplace_back(tca, 1 - std::min(prob, 1.0) * allowed);
+        factors.push_back(
+            {tca, j, 1 - std::min(prob, 1.0) * allowed, std::sqrt(sigma / (2 * M_PI)), idx});
     }
-    std::sort(factors.begin(), factors.end());
-
-    for(size_t k = 0; k < times.size(); ++k) {
-        for(const auto &[tca, keep] : factors) {
-            if(tca > times[k]) break;
-            survival[k] *= keep;
-        }
-    }
-    return survival;
+    std::sort(factors.begin(), factors.end(),
+              [](const PairFactor &a, const PairFactor &b) { return a.time < b.time; });
+    return factors;
 }

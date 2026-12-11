@@ -158,10 +158,12 @@ class Cascade {
     ///@param maxSteps: The maximum steps to take in the cascade
     void Evolve(Event &, Nucleus *, const std::size_t &maxSteps = cMaxSteps);
 
-    /// First accepted collision of an initially propagating particle: time (fm) and the energy
-    /// (MeV) its leading outgoing particle lost, E_in - max E_out
+    /// First accepted collision of an initially propagating particle: time (fm), the energy
+    /// (MeV) it lost, E_in - max E_out over outgoing nucleons (pions) for a nucleon (pion), its
+    /// kinetic energy if there are none (absorption), and the background partner
     struct FirstCollision {
         double time, energy_loss;
+        std::size_t target;
     };
     /// First collisions in the last Veto evolution; particles that left without colliding are
     /// absent
@@ -175,6 +177,18 @@ class Cascade {
     /// the Pauli-allowed fraction of npauli sampled final states
     std::vector<double> SurvivalProfile(Event &, Nucleus *, std::size_t,
                                         const std::vector<double> &times, std::size_t npauli = 20);
+
+    /// Factors of SurvivalProfile, sorted by time: closest-approach time (fm), background index,
+    /// no-collision probability 1 - P a, the longitudinal rms (fm) of the pair's collision
+    /// profile, sqrt(sigma / 2 pi) (exact for the Gaussian profile), and the propagating particle
+    struct PairFactor {
+        double time;
+        std::size_t target;
+        double keep, width;
+        std::size_t source;
+    };
+    std::vector<PairFactor> SurvivalFactors(Event &, Nucleus *, std::size_t,
+                                            std::size_t npauli = 20);
 
     /// Simulate evolution of a kicked particle until it interacts for the
     /// first time with another particle, accumulating the total distance

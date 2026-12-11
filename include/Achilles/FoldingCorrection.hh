@@ -4,12 +4,15 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include "Achilles/Cascade.hh"
 
 namespace achilles {
 
-class Cascade;
 class Event;
 class Nucleus;
 class Particle;
@@ -21,6 +24,12 @@ class Particle;
 /// amplitude <sqrt S(t)>, with S(t) the veto cascade's no-collision probability, and assigned by
 /// the rank of the struck nucleon's first-collision time among the outcomes of its stratum (vertex
 /// radius, momentum). Nucleons that escape without colliding get no broadening.
+///
+/// Method Event replaces the tables by the struck nucleon's own path (notes/eikonal_veto/
+/// folding_recoil.tex): the amplitude sqrt S(t) of the configuration it was evolved in, with each
+/// closest-approach step smoothed by the pair's longitudinal profile. A uniform shared with the
+/// cascade outcome decides the Delta = 0 atom exactly; the continuum is sampled from |F| of that
+/// path and the event weight is multiplied by sign(F) L / (1 - A_inf), so weights can be negative.
 class FoldingCorrection {
   public:
     /// Full: offsets from the whole folding function. Limited: |Delta| kept inside the window
@@ -30,13 +39,39 @@ class FoldingCorrection {
     enum class Mode { Full, Limited, Collided };
     static Mode ParseMode(const std::string &);
 
+    /// Table: ensemble tables per stratum (positive weights). Event: per-event folding function
+    /// from the path, signed weights.
+    enum class Method { Table, Event };
+    static Method ParseMethod(const std::string &);
+
+    /// N pi final states (resonance production). Skip: not folded. Nucleon: the nucleon is
+    /// folded, the pion left to the cascade (F_pi = delta). Fold (Method Event): the pions
+    /// broaden too, A(t) = sqrt(S_N(t) prod S_pi(t)) on their straight lines
+    enum class PionMode { Skip, Nucleon, Fold };
+    static PionMode ParsePionMode(const std::string &);
+
     explicit FoldingCorrection(Mode = Mode::Full,
                                double max_delta = std::numeric_limits<double>::infinity(),
-                               std::size_t paths_per_bin = 8000, std::size_t npauli = 10);
+                               std::size_t paths_per_bin = 8000, std::size_t npauli = 10,
+                               Method = Method::Table, double width = 0, PionMode = PionMode::Skip);
 
-    /// Shift the scattered lepton of an event whose single struck nucleon (index idx, state at
-    /// the vertex primary) was evolved by the veto cascade; returns the applied offset [MeV]
-    double Apply(Cascade &, Event &, std::size_t idx, const Particle &primary);
+    /// Index of the nucleon to fold: the single propagating hadron of the primary vertex, or
+    /// unless pions are skipped the single propagating nucleon when every other one is a pion
+    std::optional<std::size_t> Target(const Event &) const;
+
+    /// Shift the scattered lepton of an event whose single struck nucleon (index idx; initial is
+    /// the event before the cascade) was evolved by the veto cascade, and with Method Event
+    /// multiply the event weight; returns the applied offset [MeV]
+    double Apply(Cascade &, Event &, const Event &initial, std::size_t idx);
+
+    /// Offset and weight from one path: factors as from Cascade::SurvivalFactors (one or several
+    /// particles, widths divided by velocity to give fm/c), the first collision among them in the
+    /// cascade and the particle that made it (nullptr if none collided), and the bound on
+    /// |Delta|. The weight is sign(F) L / I with I the integral of F inside the bound (1 - A_inf
+    /// without one).
+    std::pair<double, double> PathDelta(const std::vector<Cascade::PairFactor> &,
+                                        const Cascade::FirstCollision *, std::size_t source,
+                                        double delta_max) const;
 
     /// Lower the outgoing lepton energy by the offset at fixed direction, in the event and in the
     /// primary vertex of its history; returns false (and leaves the event unchanged) if the
@@ -58,7 +93,9 @@ class FoldingCorrection {
     double Survival(const Ensemble &, double t) const;
 
     Mode m_mode;
-    double m_max_delta;
+    Method m_method;
+    double m_max_delta, m_width;
+    PionMode m_pions;
     std::size_t m_paths, m_npauli;
     std::vector<double> m_radii, m_times, m_offsets;
     std::vector<Ensemble> m_ensembles;

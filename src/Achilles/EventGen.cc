@@ -74,9 +74,23 @@ achilles::EventGen::EventGen(const std::string &configFile, std::vector<std::str
         const double max_delta = config.Exists("Cascade/FoldingCorrection/MaxDelta")
                                      ? config.GetAs<double>("Cascade/FoldingCorrection/MaxDelta")
                                      : std::numeric_limits<double>::infinity();
-        spdlog::info("Applying the (experimental) non-unitary folding correction: {}", mode);
-        folding =
-            std::make_shared<FoldingCorrection>(FoldingCorrection::ParseMode(mode), max_delta);
+        const auto method = config.Exists("Cascade/FoldingCorrection/Method")
+                                ? config.GetAs<std::string>("Cascade/FoldingCorrection/Method")
+                                : std::string("Table");
+        // Longitudinal width (fm) of every pair for Method Event; 0 takes sqrt(sigma / 2 pi)
+        const double width = config.Exists("Cascade/FoldingCorrection/Width")
+                                 ? config.GetAs<double>("Cascade/FoldingCorrection/Width")
+                                 : 0;
+        // N + pion final states (resonance production): Skip, Nucleon or Fold
+        const auto pions = config.Exists("Cascade/FoldingCorrection/Pions")
+                               ? config.GetAs<std::string>("Cascade/FoldingCorrection/Pions")
+                               : std::string("Skip");
+        spdlog::info(
+            "Applying the (experimental) non-unitary folding correction: {} ({}, pions: {})", mode,
+            method, pions);
+        folding = std::make_shared<FoldingCorrection>(
+            FoldingCorrection::ParseMode(mode), max_delta, 8000, 10,
+            FoldingCorrection::ParseMethod(method), width, FoldingCorrection::ParsePionMode(pions));
     }
 
     // Initialize decays
@@ -302,17 +316,13 @@ bool achilles::EventGen::GenerateSingleEvent() {
     size_t ntrials = 10;
     if(runCascade) {
         spdlog::debug("Runnning cascade");
-        // The folding correction follows the single struck nucleon of the primary vertex
-        std::vector<size_t> primaries;
-        for(size_t i = 0; i < event.Hadrons().size(); ++i)
-            if(event.Hadrons()[i].IsPropagating()) primaries.push_back(i);
+        // The folding correction follows the struck nucleon of the primary vertex
+        const auto fold_idx = folding ? folding->Target(event) : std::nullopt;
         for(size_t itrial = 1; itrial <= ntrials; itrial++) {
             try {
                 auto tmp_event = event;
                 cascade->Evolve(tmp_event, group.GetNucleus());
-                if(folding && primaries.size() == 1)
-                    folding->Apply(*cascade, tmp_event, primaries[0],
-                                   event.Hadrons()[primaries[0]]);
+                if(fold_idx) folding->Apply(*cascade, tmp_event, event, *fold_idx);
                 event = tmp_event;
                 spdlog::trace("Achilles cascade succeeded after {} trials", itrial);
                 break;

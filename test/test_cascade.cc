@@ -5,12 +5,14 @@
 
 #include "Achilles/Cascade.hh"
 #include "Achilles/CascadeInteractions/ConstantInteractions.hh"
+#include "Achilles/Constants.hh"
 #include "Achilles/Event.hh"
 #include "Achilles/EventHistory.hh"
 #include "Achilles/FoldingCorrection.hh"
 #include "Achilles/Interactions.hh"
 #include "Achilles/Nucleus.hh"
 #include "Achilles/Particle.hh"
+#include "Achilles/Random.hh"
 
 using achilles::Particle;
 
@@ -467,6 +469,10 @@ TEST_CASE("FoldingCorrection shifts the outgoing lepton", "[Cascade]") {
         CHECK(achilles::FoldingCorrection::ParseMode("Limited") == Mode::Limited);
         CHECK(achilles::FoldingCorrection::ParseMode("Collided") == Mode::Collided);
         CHECK_THROWS(achilles::FoldingCorrection::ParseMode("Symmetric"));
+        using Method = achilles::FoldingCorrection::Method;
+        CHECK(achilles::FoldingCorrection::ParseMethod("Table") == Method::Table);
+        CHECK(achilles::FoldingCorrection::ParseMethod("Event") == Method::Event);
+        CHECK_THROWS(achilles::FoldingCorrection::ParseMethod("Events"));
     }
 
     SECTION("A shift below the lepton mass is refused") {
@@ -474,6 +480,83 @@ TEST_CASE("FoldingCorrection shifts the outgoing lepton", "[Cascade]") {
         CHECK(event.Leptons()[1].Momentum().E() == Approx(800));
         CHECK(event.History().Primary()->ParticlesOut()[0].Momentum().E() == Approx(800));
     }
+}
+
+TEST_CASE("FoldingCorrection per-event folding function", "[Cascade]") {
+    // Three well separated pairs: the weighted Fourier transform of Delta must return the path
+    // amplitude sqrt S(tau) between and after the (smoothed) steps. Two lines (nucleon 0, pion 3)
+    // sharing spectator 7 check that the outcome is matched by particle and partner.
+    using Factors = std::vector<achilles::Cascade::PairFactor>;
+    const Factors factors =
+        GENERATE(Factors{{2, 0, 0.7, 0.3, 0}, {5, 1, 0.5, 0.3, 0}, {8, 2, 0.8, 0.3, 0}},
+                 Factors{{2, 7, 0.7, 0.3, 0}, {5, 7, 0.5, 0.3, 3}, {8, 9, 0.8, 0.3, 0}});
+    std::vector<double> S = {1};
+    for(const auto &f : factors) S.push_back(S.back() * f.keep);
+    const achilles::FoldingCorrection folding(achilles::FoldingCorrection::Mode::Full,
+                                              std::numeric_limits<double>::infinity(), 8000, 10,
+                                              achilles::FoldingCorrection::Method::Event);
+
+    const std::vector<double> taus = {0, 3.5, 6.5, 12};
+    std::vector<double> moments(taus.size(), 0);
+    double atom = 0, negative = 0;
+    constexpr size_t ntrials = 100000;
+    for(size_t i = 0; i < ntrials; ++i) {
+        // Cascade outcome: first collision at pair k with probability S_{k-1} - S_k
+        const double u = achilles::Random::Instance().Uniform(0.0, 1.0);
+        size_t k = 0;
+        while(k < factors.size() && u < S[k + 1]) ++k;
+        const auto &pair = factors[std::min(k, factors.size() - 1)];
+        const achilles::Cascade::FirstCollision hit{pair.time, 0, pair.target};
+        const auto [delta, weight] =
+            folding.PathDelta(factors, k < factors.size() ? &hit : nullptr, pair.source,
+                              std::numeric_limits<double>::infinity());
+        if(k == factors.size()) CHECK(delta == 0);
+        if(delta == 0) atom += weight;
+        if(weight < 0) negative += 1;
+        for(size_t m = 0; m < taus.size(); ++m)
+            moments[m] += weight * std::cos(delta * taus[m] / achilles::Constant::HBARC);
+    }
+    const double margin = 4 * 1.3 / std::sqrt(ntrials);
+    CHECK(atom / ntrials == Approx(std::sqrt(S.back())).margin(margin));
+    for(size_t m = 0; m < taus.size(); ++m)
+        CHECK(moments[m] / ntrials == Approx(std::sqrt(S[m])).margin(margin));
+    CHECK(negative > 0);
+}
+
+TEST_CASE("FoldingCorrection selects the struck nucleon", "[Cascade]") {
+    using achilles::ParticleStatus;
+    auto hadron = [](achilles::PID pid, ParticleStatus status) {
+        return Particle{pid, {1100, 0, 0, 500}, {}, status};
+    };
+    const auto p = achilles::PID::proton(), n = achilles::PID::neutron(),
+               pi = achilles::PID::pionp();
+    const auto bkg = ParticleStatus::background, prop = ParticleStatus::propagating;
+    using Folding = achilles::FoldingCorrection;
+    const Folding nucleon_only(Folding::Mode::Full, std::numeric_limits<double>::infinity(), 8000,
+                               10, Folding::Method::Event);
+    const Folding with_pions(Folding::Mode::Full, std::numeric_limits<double>::infinity(), 8000, 10,
+                             Folding::Method::Event, 0, Folding::PionMode::Fold);
+    CHECK(Folding::ParsePionMode("Skip") == Folding::PionMode::Skip);
+    CHECK(Folding::ParsePionMode("Nucleon") == Folding::PionMode::Nucleon);
+    CHECK(Folding::ParsePionMode("Fold") == Folding::PionMode::Fold);
+    CHECK_THROWS(Folding::ParsePionMode("true"));
+    CHECK_THROWS(Folding(Folding::Mode::Full, std::numeric_limits<double>::infinity(), 8000, 10,
+                         Folding::Method::Table, 0, Folding::PionMode::Fold));
+    achilles::Event event;
+
+    event.Hadrons() = {hadron(n, bkg), hadron(p, prop), hadron(n, bkg)};
+    CHECK(nucleon_only.Target(event) == std::optional<size_t>{1});
+    CHECK(with_pions.Target(event) == std::optional<size_t>{1});
+
+    event.Hadrons() = {hadron(n, bkg), hadron(n, prop), hadron(pi, prop)};
+    CHECK_FALSE(nucleon_only.Target(event));
+    CHECK(with_pions.Target(event) == std::optional<size_t>{1});
+
+    event.Hadrons() = {hadron(p, prop), hadron(n, prop), hadron(n, bkg)};
+    CHECK_FALSE(with_pions.Target(event));
+
+    event.Hadrons() = {hadron(pi, prop), hadron(n, bkg)};
+    CHECK_FALSE(with_pions.Target(event));
 }
 
 TEST_CASE("Mean Free Path", "[Cascade]") {
