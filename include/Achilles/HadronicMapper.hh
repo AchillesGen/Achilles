@@ -24,9 +24,14 @@ class HadronicBeamMapper : public Mapper<Event> {
     double GenerateWeight(const Event &, std::vector<double> &) override = 0;
     size_t NDims() const override = 0;
     static std::string Name() { return "Hadronic Initial State"; }
+	/// Can be used by any mapper that selects a hadron from a nucleus using a Spectral Function
+    FourVector GenerateHadronMomentum(const FourVector &, double, double, double, double);
+	/// Can be used by any mapper that selects a hadron from a nucleus using a Spectral Function
+	double GenerateHadronWeight(const FourVector&,const FourVector&,double&,double&,double&,double&);
 
   protected:
     ProcessInfo m_info;
+    static constexpr double dPhi = 2 * M_PI;
 };
 
 class QESpectralMapper : public HadronicBeamMapper,
@@ -44,7 +49,6 @@ class QESpectralMapper : public HadronicBeamMapper,
 
   private:
     // static constexpr double dCos = 2;
-    static constexpr double dPhi = 2 * M_PI;
     // static constexpr double dp = 800;
     // static constexpr double dE = 400;
 };
@@ -82,7 +86,6 @@ class IntfSpectralMapper
 
   private:
     static constexpr double dCos2 = 2;
-    static constexpr double dPhi = 2 * M_PI;
     static constexpr double dp2 = 400; // reduced b/c MF SF has no strength at high P
     // static constexpr double dE = 400;
 };
@@ -123,9 +126,6 @@ class DISNucleusMapper : public HadronicBeamMapper,
 
     /// 5 for [|pHadron|,cosTheta,phi,energy,x]
     size_t NDims() const override { return 5; }
-
-  private:
-    static constexpr double dPhi = 2 * M_PI;
 };
 
 } // namespace achilles

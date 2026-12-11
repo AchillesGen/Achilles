@@ -457,7 +457,7 @@ void ProcessGroup::EventSetup(Event &event) {
 
 void ProcessGroup::SetupRemnant(Event &event) {
     EventVertex *targetVertex = event.uniqueVertex(EventVertex::StatusCode::target_split);
-    Particle &init_nuc = event.particlesIn(targetVertex->Index())[0].get();
+    Particle &init_nuc = event.particlesIn(*targetVertex)[0].get();
     if(!init_nuc.IsComposite()) return;
 
     // Hadron and Remnant
@@ -466,7 +466,7 @@ void ProcessGroup::SetupRemnant(Event &event) {
     std::pair<Particle, Particle> hnr;
     Particle remnant = init_nuc;
     bool hasFoundPos = false;
-    for(Particle &ev_hadron : event.particlesOut(targetVertex->Index())) {
+    for(Particle &ev_hadron : event.particlesOut(*targetVertex)) {
         hnr = remnant.splitSingleRandom(ev_hadron.ID());
         remnant = hnr.second;
 
@@ -487,7 +487,7 @@ void ProcessGroup::SetupRemnant(Event &event) {
     init_nuc.SubParts().clear();
 
     remnant.Status() = ParticleStatus::intermediate_residue;
-    event.addParticle(remnant, targetVertex->Index(), Particle::OPEN_END);
+    event.addParticle(remnant, *targetVertex, Particle::OPEN_END);
 }
 
 std::vector<int> achilles::AllProcessIDs(const std::vector<ProcessGroup> &groups) {

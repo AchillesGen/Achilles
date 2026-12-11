@@ -19,7 +19,7 @@ using achilles::ThreeBodyMapper;
 using achilles::TwoBodyMapper;
 
 void TwoBodyMapper::GeneratePoint(Event &event, const std::vector<double> &rans) {
-    refParticles incoming = event.particlesIn(event.Primary()->Index());
+    refParticles incoming = event.particlesIn(*event.Primary());
 
     const Particle &lepIn = incoming[0].get();
     const Particle &hadIn = incoming[1].get();
@@ -56,7 +56,7 @@ void TwoBodyMapper::GeneratePoint(Event &event, const std::vector<double> &rans)
     Particle hadOut(event.processInfo().m_outgoing[1], p_hadOut, hadIn.Position(),
                     ParticleStatus::propagating);
 
-    size_t primary = event.Primary()->Index();
+    size_t primary = *event.Primary();
     event.addParticle(lepOut, primary, Particle::OPEN_END);
     event.addParticle(hadOut, primary, Particle::OPEN_END);
 
@@ -68,8 +68,8 @@ void TwoBodyMapper::GeneratePoint(Event &event, const std::vector<double> &rans)
 }
 
 double TwoBodyMapper::GenerateWeight(const Event &event, std::vector<double> &rans) {
-    crefParticles incoming = event.particlesIn(event.Primary()->Index());
-    crefParticles outgoing = event.particlesOut(event.Primary()->Index());
+    crefParticles incoming = event.particlesIn(*event.Primary());
+    crefParticles outgoing = event.particlesOut(*event.Primary());
 
     const FourVector &p_lepIn = incoming[0].get().Momentum();
     const FourVector &p_hadIn = incoming[1].get().Momentum();
@@ -101,7 +101,7 @@ double TwoBodyMapper::GenerateWeight(const Event &event, std::vector<double> &ra
 }
 
 void ThreeBodyMapper::GeneratePoint(Event &event, const std::vector<double> &rans) {
-    refParticles incoming = event.particlesIn(event.Primary()->Index());
+    refParticles incoming = event.particlesIn(*event.Primary());
 
     const Particle &lepIn = incoming[0].get();
     const Particle &hadIn = incoming[1].get();
@@ -140,7 +140,7 @@ void ThreeBodyMapper::GeneratePoint(Event &event, const std::vector<double> &ran
     Particle hadOut1(event.processInfo().m_outgoing[2], p_hadOut1, hadIn.Position(),
                      ParticleStatus::propagating);
 
-    size_t primary = event.Primary()->Index();
+    size_t primary = *event.Primary();
     event.addParticle(lepOut, primary, Particle::OPEN_END);
     event.addParticle(hadOut0, primary, Particle::OPEN_END);
     event.addParticle(hadOut1, primary, Particle::OPEN_END);
@@ -155,8 +155,8 @@ void ThreeBodyMapper::GeneratePoint(Event &event, const std::vector<double> &ran
 }
 
 double ThreeBodyMapper::GenerateWeight(const Event &event, std::vector<double> &rans) {
-    crefParticles incoming = event.particlesIn(event.Primary()->Index());
-    crefParticles outgoing = event.particlesOut(event.Primary()->Index());
+    crefParticles incoming = event.particlesIn(*event.Primary());
+    crefParticles outgoing = event.particlesOut(*event.Primary());
 
     const FourVector &p_lepIn = incoming[0].get().Momentum();
     const FourVector &p_hadIn = incoming[1].get().Momentum();
@@ -420,7 +420,7 @@ void SherpaMapper::GeneratePoint(Event &event, const std::vector<double> &rans) 
     size_t inSize = 1 + event.processInfo().m_hadronic.first.size();
     std::vector<Vec4D> mom(inSize);
     size_t i = 0;
-    size_t primary = event.Primary()->Index();
+    size_t primary = *event.Primary();
     for(Particle &part : event.particlesIn(primary)) {
         FourVector &p = part.Momentum();
         mom[i++] = Vec4D(p[0] / 1_GeV, p[1] / 1_GeV, p[2] / 1_GeV, p[3] / 1_GeV);

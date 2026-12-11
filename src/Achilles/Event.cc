@@ -85,7 +85,7 @@ void Event::setProcessInfo(const ProcessInfo &_info) {
     // Switching to the same ProcessInfo, or incompatible ProcessInfos
     if(m_processInfo == _info || !m_processInfo.equalStructureTo(_info)) return;
 
-    size_t primary = Primary()->Index();
+    size_t primary = *Primary();
 
     refParticles parts = particlesIn(primary);
     size_t len = std::min(parts.size(), _info.m_incoming.size());
@@ -104,7 +104,7 @@ void Event::setProcessInfo(const ProcessInfo &_info) {
     for(size_t i = 0; i < len; i++) parts[i].get().SetPID(_info.m_spectator[i]);
 
     if(_info.m_dis_hadron_in) {
-        particlesIn(uniqueVertex(EventVertex::StatusCode::extract_quark)->Index())[0].get().SetPID(
+        particlesIn(*uniqueVertex(EventVertex::StatusCode::extract_quark))[0].get().SetPID(
             *_info.m_dis_hadron_in);
     }
 
@@ -280,7 +280,7 @@ void Event::WalkHistory(achilles::HistoryVisitor &visitor) {
     std::queue<size_t> to_visit;
 
     // Start at Primary Interaction
-    size_t current = Primary()->Index();
+    size_t current = *Primary();
     to_visit.push(current);
 
     while(!to_visit.empty()) {

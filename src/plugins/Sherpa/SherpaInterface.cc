@@ -556,7 +556,7 @@ void achilles::SherpaInterface::AddHistoryNode(ATOOLS::Blob *blob, EventHistory 
 
 void achilles::SherpaInterface::MergeIntoExistingPrimary(ATOOLS::Blob *blob,
                                                          EventHistory &history) {
-    size_t primary_node = history.Primary()->Index();
+    size_t primary_node = *history.Primary();
     for(auto *sherpa_part : blob->GetOutParticles()) {
         bool is_intermediate = (sherpa_part->DecayBlob() != nullptr);
         Particle achilles_part = ToAchilles(sherpa_part, false, is_intermediate);
