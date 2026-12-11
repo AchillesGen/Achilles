@@ -96,11 +96,9 @@ contains ! Implementation of functions
     ! No final procedure: assignment copies ptr, so owners must call delete explicitly.
     subroutine delete_fourvector(this)
         implicit none
-        class(fourvector) :: this
-        if(c_associated(this%ptr)) then
-            call delete_fourvector_c(this%ptr)
-            this%ptr = c_null_ptr
-        end if
+        class(fourvector), intent(inout) :: this
+        call delete_fourvector_c(this%ptr)
+        this%ptr = c_null_ptr
     end subroutine
 
     function get_ptr4(this)

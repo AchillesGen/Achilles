@@ -55,14 +55,9 @@ void cmap_insert(std::map<std::string, std::complex<double>> *map, const char *k
 }
 
 void cmap_lookup(std::map<std::string, std::complex<double>> *map, const char *key,
-                 std::complex<double> *outval) {
-    std::string skey(key);
-    auto it = map->find(skey);
-    if(it == map->end()) {
-        *outval = std::complex<double>();
-    } else {
-        *outval = it->second;
-    }
+                 std::complex<double> *val) {
+    const auto it = map->find(std::string(key));
+    *val = it == map->end() ? std::complex<double>() : it->second;
 }
 
 bool cmap_contains(std::map<std::string, std::complex<double>> *map, const char *key) {
