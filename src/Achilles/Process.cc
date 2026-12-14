@@ -16,8 +16,6 @@
 
 #include "fmt/ranges.h"
 
-#include <algorithm>
-
 #ifdef ACHILLES_SHERPA_INTERFACE
 #include "Plugins/Sherpa/SherpaInterface.hh"
 #else
@@ -51,8 +49,7 @@ refParticles Process::SelectParticles(const refParticles &protons, const refPart
     return result;
 }
 
-void Process::SetupHadrons(Event &event,
-                           const std::optional<std::pair<double, double>> &radii) const {
+void Process::SetupHadrons(Event &event, const std::vector<double> &struck_weights) const {
     FourVector lep_in;
     std::vector<FourVector> had_in, lep_out, had_out, spect;
     ExtractMomentum(event, lep_in, had_in, lep_out, had_out, spect);
@@ -94,25 +91,10 @@ void Process::SetupHadrons(Event &event,
     auto sampled_protons = Random::Instance().Sample(nsamples, protons);
     auto sampled_neutrons = Random::Instance().Sample(nsamples, neutrons);
 
-    // Pick the struck nucleon among those inside the allowed radii instead of moving it, so the
-    // configuration is unchanged. If none is inside, take the nearest one.
-    if(radii && nsamples == 1) {
-        const bool is_proton = m_info.m_hadronic.first[0] == PID::proton();
-        const auto &candidates = is_proton ? protons : neutrons;
-        auto distance = [&](const Particle &part) {
-            const double r = part.Position().Magnitude();
-            return std::max({radii->first - r, r - radii->second, 0.0});
-        };
-        refParticles allowed;
-        for(const auto &nucleon : candidates)
-            if(distance(nucleon) == 0) allowed.push_back(nucleon);
-        auto &sampled = is_proton ? sampled_protons : sampled_neutrons;
-        if(!allowed.empty())
-            sampled = Random::Instance().Sample(1, allowed);
-        else
-            sampled = {*std::min_element(
-                candidates.begin(), candidates.end(),
-                [&](const auto &a, const auto &b) { return distance(a) < distance(b); })};
+    // Struck nucleon picked with the model's weights for each nucleon (same as in the weight)
+    if(!struck_weights.empty()) {
+        auto &struck = event.Hadrons()[Random::Instance().SelectIndex(struck_weights)];
+        (struck.ID() == PID::proton() ? sampled_protons : sampled_neutrons) = {struck};
     }
 
     auto initial_states =
@@ -496,19 +478,17 @@ achilles::Event ProcessGroup::SingleEvent(const std::vector<FourVector> &mom, do
     event.Flux() = m_beam->EvaluateFlux(process.Info().m_leptonic.first, event.Momentum()[0]);
     event.ProcessId() = process.ID();
 
-    // A local Fermi gas restricts the radii at which the struck nucleon can sit
-    std::optional<std::pair<double, double>> radii;
-    const auto &info = process.Info();
+    // A local Fermi gas picks the struck nucleon with the weights used in the cross section
+    std::vector<double> struck_weights;
     const auto *model = m_backend->GetNuclearModel();
-    if(model && info.m_hadronic.first.size() == 1 && info.m_hadronic.second.size() == 1 &&
-       ParticleInfo(info.m_hadronic.second[0]).IsNucleon()) {
-        FourVector lep_in;
-        std::vector<FourVector> had_in, lep_out, had_out, spect;
-        process.ExtractMomentum(event, lep_in, had_in, lep_out, had_out, spect);
-        radii = model->StruckNucleonRadii(had_in[0].P(), info.m_hadronic.first[0], had_out[0].P(),
-                                          info.m_hadronic.second[0]);
+    if(model && process.Info().m_hadronic.first.size() == 1 &&
+       process.Info().m_hadronic.second.size() == 1) {
+        Particle lep_in;
+        std::vector<Particle> had_in, lep_out, had_out, spect;
+        process.ExtractParticles(event, lep_in, had_in, lep_out, had_out, spect);
+        struck_weights = model->StruckNucleonWeights(had_in[0], had_out[0], event.Hadrons());
     }
-    process.SetupHadrons(event, radii);
+    process.SetupHadrons(event, struck_weights);
 
     return event;
 }

@@ -6,33 +6,9 @@
 
 #include "Achilles/NuclearModel.hh"
 
-#include <optional>
-#include <utility>
 #include <vector>
 
 namespace achilles {
-
-// Local Fermi sea on a radial grid: kF_N(r) = hbar c (3 pi^2 rho_N(r))^{1/3}
-class LocalFermiSea {
-  public:
-    LocalFermiSea() = default;
-    // n+1 bin edges [fm], n densities [fm^-3]
-    LocalFermiSea(const std::vector<double> &edges, const std::vector<double> &rho_p,
-                  const std::vector<double> &rho_n);
-
-    double Volume(double k, PID nucleon) const;
-    double PauliFactor(double p, PID in, double pout, PID out) const;
-    double NNucleons(PID nucleon) const;
-    std::optional<std::pair<double, double>> AllowedRadii(double p, PID in, double pout,
-                                                          PID out) const;
-    double MaxFermiMomentum() const { return m_kf_max; }
-
-  private:
-    const std::vector<double> &FermiMomenta(PID nucleon) const;
-
-    std::vector<double> m_edges, m_dv, m_kf_p, m_kf_n, m_rho_p, m_rho_n;
-    double m_kf_max{};
-};
 
 // Quasielastic scattering on a (correlated) relativistic Fermi gas.
 //
@@ -46,9 +22,10 @@ class LocalFermiSea {
 // Weight: A_N * n(|p|) (InitialStateWeight, A_N = Z or N) times the Pauli factor
 // [1 - occupation(|p'|)], applied to |J|^2 in CalcCurrents (the only hook that sees p').
 //
-// kF: Local (RFG only) replaces the global kF by the local Fermi sea of the target nucleus
-// (LocalFermiSea, built in SetNucleus from the nucleus' proton and neutron densities):
-// weight 2 V_N(p) / (2 pi hbar c)^3, Pauli factor from the same radial grid.
+// kF: Local (RFG only) uses kF_N(r) = hbar c (3 pi^2 rho_N(r))^{1/3} from the nucleus densities.
+// Each nucleon i of the configuration gets the RFG weight with its own kF (StruckNucleonWeights):
+//   w_i = 3/(4 pi kF(r_i)^3) theta(kF(r_i) - p) theta(p' - kF'(r_i))
+// Their sum is the initial-state weight, and the struck nucleon is picked with probability w_i.
 class QEFermiGas : public NuclearModel, RegistrableNuclearModel<QEFermiGas> {
   public:
     enum class MomentumDistribution { RFG, CFG };
@@ -68,8 +45,8 @@ class QEFermiGas : public NuclearModel, RegistrableNuclearModel<QEFermiGas> {
     std::string PSName() const override { return "OneBodyMomentum"; }
     YAML::Node PhaseSpaceSettings() const override;
     void SetNucleus(const Nucleus &) override;
-    std::optional<std::pair<double, double>> StruckNucleonRadii(double, PID, double,
-                                                                PID) const override;
+    std::vector<double> StruckNucleonWeights(const Particle &, const Particle &,
+                                             const std::vector<Particle> &) const override;
 
     // Required factory methods
     static std::unique_ptr<NuclearModel> Construct(const YAML::Node &);
@@ -79,14 +56,12 @@ class QEFermiGas : public NuclearModel, RegistrableNuclearModel<QEFermiGas> {
     double Density(double p) const;        // normalized: int d^3p Density = 1
     double Occupation(double k) const;     // 0 <= occupation <= 1
     double PauliFactor(double pout) const; // global kF: 1 - occupation(|p'|), or 1 if disabled
-    // Pauli factor for a struck nucleon (in, |p|) going to (out, |p'|); local or global kF
-    double PauliFactor(double p, PID in, double pout, PID out) const;
+    double LocalFermiMomentum(double r, PID nucleon) const;
     double PCut() const {
-        if(m_local) return m_sea.MaxFermiMomentum();
+        if(m_local) return m_kf_max;
         return m_distribution == MomentumDistribution::CFG ? m_lambda * m_kf : m_kf;
     }
     bool IsLocal() const { return m_local; }
-    const LocalFermiSea &Sea() const { return m_sea; }
 
   private:
     const WardGauge m_ward;
@@ -95,7 +70,8 @@ class QEFermiGas : public NuclearModel, RegistrableNuclearModel<QEFermiGas> {
     double m_alpha0{1}, m_alpha1{0};
     bool m_pauli{true};
     bool m_local{false};
-    LocalFermiSea m_sea;
+    const Nucleus *m_nucleus{nullptr}; // kF: Local only
+    double m_kf_max{};
 };
 
 } // namespace achilles

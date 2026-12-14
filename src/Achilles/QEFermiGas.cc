@@ -15,68 +15,7 @@
 #include <algorithm>
 #include <cmath>
 
-using achilles::LocalFermiSea;
 using achilles::QEFermiGas;
-
-LocalFermiSea::LocalFermiSea(const std::vector<double> &edges, const std::vector<double> &rho_p,
-                             const std::vector<double> &rho_n)
-    : m_edges{edges}, m_rho_p{rho_p}, m_rho_n{rho_n} {
-    if(edges.size() != rho_p.size() + 1 || rho_p.size() != rho_n.size())
-        throw std::runtime_error("LocalFermiSea: need n+1 bin edges and n densities");
-    const auto kf = [](double rho) { return Constant::HBARC * std::cbrt(3 * M_PI * M_PI * rho); };
-    for(size_t i = 0; i < rho_p.size(); ++i) {
-        m_dv.push_back(4 * M_PI / 3 * (std::pow(edges[i + 1], 3) - std::pow(edges[i], 3)));
-        m_kf_p.push_back(kf(std::max(rho_p[i], 0.0)));
-        m_kf_n.push_back(kf(std::max(rho_n[i], 0.0)));
-        m_kf_max = std::max({m_kf_max, m_kf_p.back(), m_kf_n.back()});
-    }
-}
-
-const std::vector<double> &LocalFermiSea::FermiMomenta(PID nucleon) const {
-    return nucleon == PID::proton() ? m_kf_p : m_kf_n;
-}
-
-double LocalFermiSea::Volume(double k, PID nucleon) const {
-    const auto &kf = FermiMomenta(nucleon);
-    double volume = 0;
-    for(size_t i = 0; i < m_dv.size(); ++i)
-        if(kf[i] > k) volume += m_dv[i];
-    return volume;
-}
-
-// Fraction of the volume occupied by (in, p) in which (out, pout) is above the local Fermi sea
-double LocalFermiSea::PauliFactor(double p, PID in, double pout, PID out) const {
-    const auto &kf_in = FermiMomenta(in);
-    const auto &kf_out = FermiMomenta(out);
-    double occupied = 0, allowed = 0;
-    for(size_t i = 0; i < m_dv.size(); ++i) {
-        if(kf_in[i] <= p) continue;
-        occupied += m_dv[i];
-        if(kf_out[i] <= pout) allowed += m_dv[i];
-    }
-    return occupied > 0 ? allowed / occupied : 0;
-}
-
-// Innermost and outermost bin edges where (in, p) is occupied and (out, pout) is free
-std::optional<std::pair<double, double>> LocalFermiSea::AllowedRadii(double p, PID in, double pout,
-                                                                     PID out) const {
-    const auto &kf_in = FermiMomenta(in);
-    const auto &kf_out = FermiMomenta(out);
-    std::optional<std::pair<double, double>> radii;
-    for(size_t i = 0; i < m_dv.size(); ++i) {
-        if(kf_in[i] <= p || kf_out[i] > pout) continue;
-        if(!radii) radii = std::make_pair(m_edges[i], m_edges[i + 1]);
-        radii->second = m_edges[i + 1];
-    }
-    return radii;
-}
-
-double LocalFermiSea::NNucleons(PID nucleon) const {
-    const auto &rho = nucleon == PID::proton() ? m_rho_p : m_rho_n;
-    double n = 0;
-    for(size_t i = 0; i < m_dv.size(); ++i) n += rho[i] * m_dv[i];
-    return n;
-}
 
 QEFermiGas::QEFermiGas(const YAML::Node &config, const YAML::Node &form_factor,
                        FormFactorBuilder &builder)
@@ -131,31 +70,37 @@ std::string QEFermiGas::InspireHEP() const {
     return m_distribution == QEFermiGas::MomentumDistribution::CFG ? "Hen:2014yfa" : "Smith:1972xh";
 }
 
-// Local Fermi sea from the nucleus' proton and neutron densities, on 0.01 fm radial bins
 void QEFermiGas::SetNucleus(const Nucleus &nucleus) {
     if(nucleus.ID() == PID::hydrogen() || nucleus.ID() == PID::free_neutron())
         throw std::runtime_error("QEFermiGas: not valid for hydrogen or a free neutron");
     if(!m_local) return;
-    constexpr double dr = 0.01;
-    const auto nbins = static_cast<size_t>(std::ceil(nucleus.Radius() / dr));
-    std::vector<double> edges(nbins + 1), rho_p(nbins), rho_n(nbins);
-    for(size_t i = 0; i <= nbins; ++i) edges[i] = static_cast<double>(i) * dr;
-    for(size_t i = 0; i < nbins; ++i) {
-        const double r = 0.5 * (edges[i] + edges[i + 1]);
-        rho_p[i] = nucleus.ProtonRho(r);
-        rho_n[i] = nucleus.NeutronRho(r);
-    }
-    m_sea = LocalFermiSea(edges, rho_p, rho_n);
-    spdlog::info("QEFermiGas: local Fermi sea of {}: max kF = {:.1f} MeV, Z = {:.3f}, N = {:.3f} "
-                 "from the densities",
-                 nucleus.ID(), m_sea.MaxFermiMomentum(), m_sea.NNucleons(PID::proton()),
-                 m_sea.NNucleons(PID::neutron()));
+    m_nucleus = &nucleus;
+    m_kf_max = 0;
+    for(double r = 0; r < nucleus.Radius(); r += 0.01)
+        m_kf_max = std::max({m_kf_max, LocalFermiMomentum(r, PID::proton()),
+                             LocalFermiMomentum(r, PID::neutron())});
+    spdlog::info("QEFermiGas: local Fermi gas of {}, max kF = {:.1f} MeV", nucleus.ID(), m_kf_max);
 }
 
-std::optional<std::pair<double, double>>
-QEFermiGas::StruckNucleonRadii(double p, PID in, double pout, PID out) const {
-    if(!m_local) return std::nullopt;
-    return m_sea.AllowedRadii(p, in, pout, out);
+double QEFermiGas::LocalFermiMomentum(double r, PID nucleon) const {
+    const double rho = nucleon == PID::proton() ? m_nucleus->ProtonRho(r) : m_nucleus->NeutronRho(r);
+    return Constant::HBARC * std::cbrt(3 * M_PI * M_PI * std::max(rho, 0.0));
+}
+
+// RFG weight of each nucleon of the configuration with its own kF; zero if it cannot be struck
+std::vector<double> QEFermiGas::StruckNucleonWeights(const Particle &in, const Particle &out,
+                                                     const std::vector<Particle> &config) const {
+    if(!m_local) return {};
+    std::vector<double> weights(config.size());
+    for(size_t i = 0; i < config.size(); ++i) {
+        if(config[i].ID() != in.ID()) continue;
+        const double r = config[i].Position().Magnitude();
+        const double kf = LocalFermiMomentum(r, in.ID());
+        if(kf <= in.Momentum().P()) continue;
+        if(m_pauli && LocalFermiMomentum(r, out.ID()) > out.Momentum().P()) continue;
+        weights[i] = 3 / (4 * M_PI * std::pow(kf, 3));
+    }
+    return weights;
 }
 
 YAML::Node QEFermiGas::PhaseSpaceSettings() const {
@@ -185,10 +130,6 @@ std::string QEFermiGas::PhaseSpace(PID) const {
 double QEFermiGas::InitialStateWeight(const std::vector<Particle> &had_in,
                                       const std::vector<Particle> &, size_t nprotons,
                                       size_t nneutrons) const {
-    if(m_local)
-        return 2 * m_sea.Volume(had_in[0].Momentum().P(), had_in[0].ID()) /
-               std::pow(2 * M_PI * Constant::HBARC, 3);
-
     const double nucleons = had_in[0].ID() == PID::proton() ? static_cast<double>(nprotons)
                                                             : static_cast<double>(nneutrons);
     return nucleons * Density(had_in[0].Momentum().P());
@@ -197,12 +138,6 @@ double QEFermiGas::InitialStateWeight(const std::vector<Particle> &had_in,
 double QEFermiGas::PauliFactor(double pout) const {
     if(!m_pauli) return 1;
     return 1 - Occupation(pout);
-}
-
-double QEFermiGas::PauliFactor(double p, PID in, double pout, PID out) const {
-    if(!m_local) return PauliFactor(pout);
-    if(!m_pauli) return 1;
-    return m_sea.PauliFactor(p, in, pout, out);
 }
 
 // Identical to QESpectral::CalcCurrents: nucleon put on shell, binding moved into q0
@@ -221,7 +156,8 @@ achilles::NuclearModel::Currents QEFermiGas::CalcCurrents(const std::vector<Part
 
     Currents results;
     // Pauli blocking: |J|^2 -> [1 - occupation(|p'|)] |J|^2, so scale the amplitude by the sqrt
-    const double pauli = PauliFactor(pIn.P(), had_in[0].ID(), pOut.P(), had_out[0].ID());
+    // (kF: Local applies it per nucleon in StruckNucleonWeights)
+    const double pauli = m_local ? 1 : PauliFactor(pOut.P());
     if(pauli <= 0) return results;
     const double pauli_amp = std::sqrt(pauli);
 

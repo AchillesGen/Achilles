@@ -15,9 +15,7 @@
 #include "yaml-cpp/node/node.h"
 
 #include <complex>
-#include <optional>
 #include <stdexcept>
-#include <utility>
 
 namespace achilles {
 
@@ -127,9 +125,11 @@ class NuclearModel {
     virtual std::string PSName() const = 0;
     virtual void SetNucleus(const Nucleus &) {}
     virtual YAML::Node PhaseSpaceSettings() const { return {}; }
-    virtual std::optional<std::pair<double, double>> StruckNucleonRadii(double, PID, double,
-                                                                        PID) const {
-        return std::nullopt;
+    // Weight of each nucleon of the configuration as the struck one (in -> out); empty if the
+    // model does not depend on where the nucleon sits
+    virtual std::vector<double> StruckNucleonWeights(const Particle &, const Particle &,
+                                                     const std::vector<Particle> &) const {
+        return {};
     }
     virtual std::string InspireHEP() const = 0;
     virtual NuclearFrame Frame() const { return NuclearFrame::Lab; }
