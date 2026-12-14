@@ -49,7 +49,7 @@ refParticles Process::SelectParticles(const refParticles &protons, const refPart
     return result;
 }
 
-void Process::SetupHadrons(Event &event) const {
+void Process::SetupHadrons(Event &event, const std::vector<double> &struck_weights) const {
     FourVector lep_in;
     std::vector<FourVector> had_in, lep_out, had_out, spect;
     ExtractMomentum(event, lep_in, had_in, lep_out, had_out, spect);
@@ -90,6 +90,12 @@ void Process::SetupHadrons(Event &event) const {
     size_t nsamples = m_info.m_hadronic.first.size();
     auto sampled_protons = Random::Instance().Sample(nsamples, protons);
     auto sampled_neutrons = Random::Instance().Sample(nsamples, neutrons);
+
+    // Struck nucleon picked with the model's weights for each nucleon (same as in the weight)
+    if(!struck_weights.empty()) {
+        auto &struck = event.Hadrons()[Random::Instance().SelectIndex(struck_weights)];
+        (struck.ID() == PID::proton() ? sampled_protons : sampled_neutrons) = {struck};
+    }
 
     auto initial_states =
         SelectParticles(sampled_protons, sampled_neutrons, m_info.m_hadronic.first, had_in,
@@ -343,6 +349,7 @@ std::map<size_t, ProcessGroup> ProcessGroup::ConstructGroups(const Settings &set
 void ProcessGroup::SetupBackend(const Settings &settings, std::unique_ptr<NuclearModel> model,
                                 SherpaInterface *sherpa) {
     auto backend_name = settings.GetAs<std::string>("Backend/Name");
+    if(m_nucleus) model->SetNucleus(*m_nucleus);
     m_backend = XSecBuilder(backend_name)
                     .AddOptions(settings["Backend/Options"])
                     .AddNuclearModel(std::move(model))
@@ -470,7 +477,18 @@ achilles::Event ProcessGroup::SingleEvent(const std::vector<FourVector> &mom, do
     auto &process = m_processes[process_opt.value()];
     event.Flux() = m_beam->EvaluateFlux(process.Info().m_leptonic.first, event.Momentum()[0]);
     event.ProcessId() = process.ID();
-    process.SetupHadrons(event);
+
+    // A local Fermi gas picks the struck nucleon with the weights used in the cross section
+    std::vector<double> struck_weights;
+    const auto *model = m_backend->GetNuclearModel();
+    if(model && process.Info().m_hadronic.first.size() == 1 &&
+       process.Info().m_hadronic.second.size() == 1) {
+        Particle lep_in;
+        std::vector<Particle> had_in, lep_out, had_out, spect;
+        process.ExtractParticles(event, lep_in, had_in, lep_out, had_out, spect);
+        struck_weights = model->StruckNucleonWeights(had_in[0], had_out[0], event.Hadrons());
+    }
+    process.SetupHadrons(event, struck_weights);
 
     return event;
 }

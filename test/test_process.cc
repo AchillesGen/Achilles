@@ -190,6 +190,36 @@ TEST_CASE("Handles events correctly", "[Process]") {
         CHECK(nucleons[1] == expected_nucleons[1]);
         CHECK(nucleons[2] == expected_nucleons[2]);
     }
+
+    SECTION("Setup Hadrons [Struck nucleon weights]") {
+        info.m_hadronic = {{achilles::PID::proton()}, {achilles::PID::proton()}};
+        YAML::Node config;
+        auto unweight = std::make_unique<achilles::NoUnweighter>(config);
+        achilles::Process process(info, std::move(unweight));
+
+        std::vector<achilles::Particle> nucleons;
+        for(double r : {0.5, 1.5, 3.0})
+            nucleons.emplace_back(achilles::PID::proton(), achilles::FourVector{},
+                                  achilles::ThreeVector{0, 0, r});
+        nucleons.emplace_back(achilles::PID::neutron(), achilles::FourVector{},
+                              achilles::ThreeVector{0, 0, 1.4});
+
+        auto struck_radius = [&](const std::vector<double> &weights) {
+            achilles::Event event;
+            event.Momentum() = momentum;
+            event.Hadrons() = nucleons;
+            process.SetupHadrons(event, weights);
+            for(const auto &part : event.Hadrons())
+                if(part.Status() == achilles::ParticleStatus::initial_state)
+                    return part.Position().Magnitude();
+            return -1.0;
+        };
+
+        // Only nucleons with a non-zero weight can be struck, and they are not moved
+        CHECK(struck_radius({0, 1, 0, 0}) == 1.5);
+        CHECK(struck_radius({0, 0, 2, 0}) == 3.0);
+        for(size_t i = 0; i < 20; ++i) CHECK(struck_radius({1, 0, 1, 0}) != 1.5);
+    }
 }
 
 TEST_CASE("Correct metadata", "[Process]") {
