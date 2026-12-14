@@ -36,8 +36,7 @@ class XSecBackend {
   protected:
     double FluxFactor(const FourVector &, const FourVector &, const ProcessInfo &) const;
     double InitialStateFactor(const Event &, const std::vector<Particle> &,
-                              const std::vector<Particle> &,
-                              const std::vector<Particle> &) const;
+                              const std::vector<Particle> &, const std::vector<Particle> &) const;
     double SpinAvg(const ProcessInfo &) const;
 
     std::unique_ptr<NuclearModel> m_model = nullptr;

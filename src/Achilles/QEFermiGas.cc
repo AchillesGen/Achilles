@@ -83,7 +83,8 @@ void QEFermiGas::SetNucleus(const Nucleus &nucleus) {
 }
 
 double QEFermiGas::LocalFermiMomentum(double r, PID nucleon) const {
-    const double rho = nucleon == PID::proton() ? m_nucleus->ProtonRho(r) : m_nucleus->NeutronRho(r);
+    const double rho =
+        nucleon == PID::proton() ? m_nucleus->ProtonRho(r) : m_nucleus->NeutronRho(r);
     return Constant::HBARC * std::cbrt(3 * M_PI * M_PI * std::max(rho, 0.0));
 }
 

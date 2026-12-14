@@ -192,7 +192,8 @@ TEST_CASE("QEFermiGas with a local Fermi gas", "[QEFermiGas]") {
         // is the local Fermi gas density in d^3p, 2 V(p) / (2 pi hbar c)^3
         const auto weights = model->StruckNucleonWeights(in, out, config);
         REQUIRE(weights.size() == config.size());
-        const double per_volume = 1 / (4 * std::pow(M_PI, 3) * std::pow(achilles::Constant::HBARC, 3));
+        const double per_volume =
+            1 / (4 * std::pow(M_PI, 3) * std::pow(achilles::Constant::HBARC, 3));
         for(size_t i = 0; i < 3; ++i) {
             const double r = config[i].Position().Magnitude();
             REQUIRE(model->LocalFermiMomentum(r, proton) > 100);
