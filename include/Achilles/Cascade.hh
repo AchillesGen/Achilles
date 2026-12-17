@@ -213,8 +213,9 @@ class Cascade {
     /// cascade takes a nucleon out of the background pool, inherited through interactions
     /// and decays, and settled when the descendant escapes.
     struct RemovalDebt {
-        double kinetic; //< Fermi kinetic energy of the nucleon when it was consumed
-        bool is_proton; //< which species left the bound pool
+        double kinetic;  //< Fermi kinetic energy of the nucleon when it was consumed
+        bool is_proton;  //< which species left the bound pool
+        double well{-1}; //< if >= 0, mean-field depth a primary nucleon owes, paid as is
     };
     /// Keyed by index into Event::Hadrons(); absent means nothing is owed. Indices are
     /// stable because Hadrons() is only ever appended to.
@@ -236,6 +237,8 @@ class Cascade {
     /// the remnant's recoil kinetic energy since the last settlement: S is defined for a
     /// residue at rest, so a residue left moving costs that much more to leave behind.
     bool PayRemovalEnergy(Event &, std::size_t idx);
+    /// Put primary nucleons on the in-medium shell, E -> E + T_F(r) + S, owing it back on exit.
+    void EnterMeanField(Event &);
 
     /// Lab kinetic energy a remnant of invariant mass `mass` has at momentum `mom`.
     static double RecoilKinetic(double mass, const ThreeVector &mom) {
