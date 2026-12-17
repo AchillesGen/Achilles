@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2018-2026 Achilles Developers
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -219,10 +220,53 @@ void Cascade::TransferDebt(std::size_t from, std::size_t to) {
     m_removal_debt.erase(it);
 }
 
+void Cascade::EnterMeanField(Event &event) {
+    if(m_nucleus->ID() == PID::hydrogen() || m_nucleus->ID() == PID::free_neutron()) return;
+    auto &particles = event.Hadrons();
+    const auto Z = static_cast<int>(m_nucleus->NProtons());
+    const auto A = static_cast<int>(m_nucleus->NNucleons());
+    for(auto idx : kickedIdxs) {
+        auto &part = particles[idx];
+        if(!part.Info().IsNucleon()) continue;
+        const bool is_proton = part.ID() == PID::proton();
+        const double mass = part.Info().Mass();
+        const double kf = m_nucleus->FermiMomentum(part.Position().Magnitude(), part.ID());
+        const double depth =
+            std::sqrt(kf * kf + mass * mass) - mass +
+            (std::getenv("ACHILLES_PROTO_NO_BINDING") ? 0 : SeparationEnergy(Z, A, is_proton));
+        const Particle before = part;
+        const double energy = part.Momentum().E() + depth;
+        part.SetMomentum(
+            {part.Momentum().Vec3().Unit() * std::sqrt(energy * energy - mass * mass), energy});
+        m_removal_debt[idx] = {0, is_proton, depth};
+        if(event.Remnant().ID() != PID::undefined()) {
+            Particles in{before, event.Remnant()};
+            RecoilRemnant(event, before.Momentum() - part.Momentum());
+            if(m_track_recoil) m_recoil_paid = event.Remnant().Momentum().Vec3();
+            event.History().AddVertex(part.Position(), in, {part, event.Remnant()},
+                                      EventHistory::StatusCode::propagation);
+        }
+    }
+}
+
 bool Cascade::PayRemovalEnergy(Event &event, std::size_t idx) {
     auto it = m_removal_debt.find(idx);
     if(it == m_removal_debt.end()) return true;
     auto &particles = event.Hadrons();
+
+    if(it->second.well >= 0) {
+        auto &particle = particles[idx];
+        const double mass = particle.Info().Mass();
+        const double energy = particle.Momentum().E() - it->second.well;
+        if(energy <= mass) return false;
+        const auto p_old = particle.Momentum().Vec3();
+        particle.SetMomentum({p_old.Unit() * std::sqrt(energy * energy - mass * mass), energy});
+        if(m_track_recoil && event.Remnant().ID() != PID::undefined())
+            m_recoil_paid =
+                event.Remnant().Momentum().Vec3() + (p_old - particle.Momentum().Vec3());
+        m_removal_debt.erase(it);
+        return true;
+    }
 
     const bool is_proton = it->second.is_proton;
     const auto &remnant = event.Remnant();
@@ -246,6 +290,7 @@ bool Cascade::PayRemovalEnergy(Event &event, std::size_t idx) {
         }
         separation = SeparationEnergy(nZ + (is_proton ? 1 : 0), nA + 1, is_proton);
     }
+    if(std::getenv("ACHILLES_PROTO_NO_BINDING")) separation = 0;
     const double base = separation + it->second.kinetic;
 
     auto &particle = particles[idx];
@@ -413,6 +458,7 @@ void Cascade::Evolve(achilles::Event &event, Nucleus *nucleus,
         m_paid_A = event.Remnant().ID().NuclearA();
     }
     Particles &particles = event.Hadrons();
+    if(!m_potential_prop) EnterMeanField(event);
     kickedIdxs = InitializeIntegrator(event);
     for(const auto &kicked : kickedIdxs) {
         for(size_t i = 0; i < particles.size(); ++i) {
