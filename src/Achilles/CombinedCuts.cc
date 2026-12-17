@@ -7,29 +7,35 @@
 bool achilles::CutCollection::EvaluateCuts(Event &event) {
     dqParticles &parts = event.Particles();
     ntot++;
-    bool result = true;
     spdlog::debug("Evaluating Cuts");
     for(size_t i = 0; i < parts.size(); ++i) {
         const Particle &part = parts[i];
         if(!part.IsFinal() && !part.IsPropagating()) continue;
-        PID id = part.ID();
-        spdlog::trace("Making cut for particle {} (PID {})", i, id);
+        spdlog::trace("Making cut for particle {} (PID {})", i, part.ID());
         // Single Particle Cuts
-        for(const auto &cut : one_part_cuts)
-            if(cut.Contains(id)) result &= cut.MakeCut(part.Momentum());
-
+        for(const CombinedOneParticleCut &cut : one_part_cuts)
+            if(cut.Contains(part.ID()))
+				if(!cut.MakeCut(part.Momentum())) {
+					spdlog::debug("Cuts Failed.");
+					return false;
+				}
+        if(two_part_cuts.empty()) continue;
         // Two Particle Cuts
         for(size_t j = i + 1; j < parts.size(); ++j) {
             const Particle &part_j = parts[j];
             if(!part_j.IsFinal() && !part.IsPropagating()) continue;
-            for(const auto &cut : two_part_cuts)
+            for(const CombinedTwoParticleCut &cut : two_part_cuts)
                 if(cut.Contains(part.ID(), part_j.ID()))
-                    result &= cut.MakeCut(part.Momentum(), part_j.Momentum());
+                    if(!cut.MakeCut(part.Momentum(), part_j.Momentum())) {
+						spdlog::debug("Cuts Failed.");
+						return false;
+					}
         }
     }
 
-    if(result) npass++;
-    return result;
+    npass++;
+	spdlog::debug("Cuts Passed.");
+    return true;
 }
 
 double achilles::CutCollection::CutEfficiency() const {

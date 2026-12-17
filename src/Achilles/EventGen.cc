@@ -120,7 +120,7 @@ achilles::EventGen::EventGen(const std::string &configFile, std::vector<std::str
         process_groups.end());
 
     std::vector<ProcessMetadata> metadata;
-    for(auto &group : process_groups) {
+    for(ProcessGroup &group : process_groups) {
         spdlog::trace("{} has hash {:x}", group, std::hash<ProcessGroup>{}(group));
         auto group_data = group.Metadata();
         metadata.insert(metadata.end(), group_data.begin(), group_data.end());
@@ -140,15 +140,15 @@ achilles::EventGen::EventGen(const std::string &configFile, std::vector<std::str
         spdlog::info("Apply hard cuts? {}", doHardCuts);
         if(doHardCuts) {
             hard_cuts = config.GetAs<achilles::CutCollection>("HardCuts");
-            for(auto &group : process_groups) group.SetCuts(hard_cuts);
+            for(ProcessGroup &group : process_groups) group.SetCuts(hard_cuts);
         }
     }
 
     // Setup outputs
     bool zipped =
         config.Exists("Main/Output/Zipped") ? config.GetAs<bool>("Main/Output/Zipped") : true;
-    auto format = config.GetAs<std::string>("Main/Output/Format");
-    auto name = config.GetAs<std::string>("Main/Output/Name");
+    std::string format = config.GetAs<std::string>("Main/Output/Format");
+    std::string name = config.GetAs<std::string>("Main/Output/Name");
     spdlog::trace("Outputing as {} format", format);
     if(format == "Achilles") {
         writer = std::make_unique<AchillesWriter>(name, zipped);

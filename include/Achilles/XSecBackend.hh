@@ -110,10 +110,24 @@ class SherpaFullBackend : public XSecBackend, RegistrableBackend<SherpaFullBacke
 };
 #endif
 
-/*class DummyBackend: public XSecBackend, RegistrableBackend<DummyBackend> {
+/// Always returns 1. Intended for testing purposes.
+class DummyBackend : public XSecBackend, RegistrableBackend<DummyBackend> {
   public:
-        double CrossSection(const Event&,const Process&) const { return 1; }
-};*/
+    DummyBackend() {
+		spdlog::info("Constructing Dummy Backend; Cross-Sections running in Test Mode");
+	}
+    double CrossSection(const Event &, const Process &) const override {
+		return 1.;
+	}
+    void AddProcess(Process &) override {}
+    void SetupChannels(const ProcessInfo &, std::shared_ptr<Beam>, Integrand<Event> &,
+                       PID) override;
+    bool ContainerChannels() const override { return true; }
+
+    // Required factory methods
+    static std::unique_ptr<XSecBackend> Construct() { return std::make_unique<DummyBackend>(); }
+    static std::string Name() { return "Dummy"; }
+};
 
 class XSecBuilder {
   public:

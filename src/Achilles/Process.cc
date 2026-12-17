@@ -208,13 +208,13 @@ bool Process::LoadState(std::istream &is) {
 
 std::vector<int> ProcessGroup::ProcessIds() const {
     std::vector<int> data;
-    for(auto &process : m_processes) { data.push_back(process.ID()); }
+    for(const Process &process : m_processes) { data.push_back(process.ID()); }
     return data;
 }
 
 std::vector<achilles::ProcessMetadata> ProcessGroup::Metadata() const {
     std::vector<achilles::ProcessMetadata> data;
-    for(auto &process : m_processes) { data.push_back(process.Metadata(m_backend.get())); }
+    for(const Process &process : m_processes) { data.push_back(process.Metadata(m_backend.get())); }
     return data;
 }
 
@@ -286,7 +286,7 @@ std::map<size_t, ProcessGroup> ProcessGroup::ConstructGroups(const Settings &set
 
 void ProcessGroup::BuildProcess(const ProcessInfo &info, const Settings &settings,
                                 NuclearModel *model) {
-    const auto unweight_name = settings.GetAs<std::string>("Options/Unweighting/Name");
+    const std::string unweight_name = settings.GetAs<std::string>("Options/Unweighting/Name");
 
     const auto expanded_infos = ExpandProcessInfo(info);
     if(expanded_infos.empty())
@@ -311,14 +311,14 @@ void ProcessGroup::BuildProcess(const ProcessInfo &info, const Settings &setting
 
 void ProcessGroup::SetupBackend(const Settings &settings, std::unique_ptr<NuclearModel> model,
                                 SherpaInterface *sherpa) {
-    auto backend_name = settings.GetAs<std::string>("Backend/Name");
+    std::string backend_name = settings.GetAs<std::string>("Backend/Name");
     m_backend = XSecBuilder(backend_name)
                     .AddOptions(settings["Backend/Options"])
                     .AddNuclearModel(std::move(model))
                     .AddSherpa(sherpa)
                     .build();
 
-    for(auto &process : m_processes) m_backend->AddProcess(process);
+    for(Process& process : m_processes) m_backend->AddProcess(process);
 }
 
 bool ProcessGroup::SetupIntegration(const Settings &config) {

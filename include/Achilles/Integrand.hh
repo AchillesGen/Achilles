@@ -27,20 +27,19 @@ template <typename T> class Integrand {
 
     // Function Utilities
     double operator()(const T &point, double wgt) const { return m_func(point, wgt); }
-    Func<T> Function() const { return m_func; }
+    const Func<T>& Function() const { return m_func; }
     Func<T> &Function() { return m_func; }
 
     // Channel Utilities
     void AddChannel(Channel<T> channel) {
-        if(channels.size() != 0)
-            if(channels[0].NDims() != channel.NDims())
-                throw std::runtime_error("Integrand: Channels have different dimensions");
+        if(channels.size() != 0 && channels[0].NDims() != channel.NDims())
+            throw std::runtime_error("Integrand: Channels have different dimensions");
         channels.push_back(std::move(channel));
     }
     void RemoveChannel(int idx) { channels.erase(channels.begin() + idx); }
-    std::vector<Channel<T>> Channels() const { return channels; }
+    const std::vector<Channel<T>>& Channels() const { return channels; }
     std::vector<Channel<T>> &Channels() { return channels; }
-    Channel<T> GetChannel(size_t idx) const { return channels[idx]; }
+    const Channel<T>& GetChannel(size_t idx) const { return channels[idx]; }
     Channel<T> &GetChannel(size_t idx) { return channels[idx]; }
     size_t NChannels() const { return channels.size(); }
     size_t NDims() const { return channels[0].NDims(); }

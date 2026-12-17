@@ -157,7 +157,7 @@ double achilles::DefaultBackend::CrossSection(const Event &event_in, const Proce
 }
 
 void achilles::DefaultBackend::AddProcess(Process &process) {
-    const auto &process_info = process.Info();
+    const ProcessInfo& process_info = process.Info();
     spdlog::debug("Adding process: {}", process.Info());
 
     std::pair<PID, PID> leptons{process_info.Beam(), process_info.m_outgoing[0]};
@@ -175,7 +175,7 @@ void achilles::DefaultBackend::AddProcess(Process &process) {
     if(form_factors.size() == 0)
         form_factors = current.GetFormFactor();
     else {
-        auto tmp = current.GetFormFactor();
+        FFDictionary tmp = current.GetFormFactor();
         form_factors.insert(tmp.begin(), tmp.end());
     }
     m_currents[leptons] = current;
@@ -184,8 +184,33 @@ void achilles::DefaultBackend::AddProcess(Process &process) {
 void achilles::DefaultBackend::SetupChannels(const ProcessInfo &process_info,
                                              std::shared_ptr<Beam> beam,
                                              Integrand<Event> &integrand, PID nuc_id) {
-    auto masses = process_info.Masses();
-    auto multiplicity = process_info.FinalStateMultiplicity();
+    std::vector<double> masses = process_info.Masses();
+    size_t multiplicity = process_info.FinalStateMultiplicity();
+    if(multiplicity > 3) {
+        const std::string error =
+            fmt::format("Leptonic Tensor can only handle n->2 and n->3 processes. "
+                        "Use the SherpaLeptonic or SherpaFull backend for higher multiplicities. "
+                        "Got a n->{} process",
+                        multiplicity);
+        throw std::runtime_error(error);
+    }
+
+    if(multiplicity == 2) {
+        Channel<Event> channel0 =
+            BuildChannel<TwoBodyMapper>(m_model.get(), process_info, beam, nuc_id);
+        integrand.AddChannel(std::move(channel0));
+    } else {
+        Channel<Event> channel0 =
+            BuildChannel<ThreeBodyMapper>(m_model.get(), process_info, beam, nuc_id);
+        integrand.AddChannel(std::move(channel0));
+    }
+}
+
+void achilles::DummyBackend::SetupChannels(const ProcessInfo &process_info,
+                                             std::shared_ptr<Beam> beam,
+                                             Integrand<Event> &integrand, PID nuc_id) {
+    std::vector<double> masses = process_info.Masses();
+    size_t multiplicity = process_info.FinalStateMultiplicity();
     if(multiplicity > 3) {
         const std::string error =
             fmt::format("Leptonic Tensor can only handle n->2 and n->3 processes. "
