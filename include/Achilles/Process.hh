@@ -9,6 +9,7 @@
 #include "Achilles/XSecBackend.hh"
 #include "fmt/base.h"
 
+#include <array>
 #include <optional>
 
 #if __has_include(<filesystem>)
@@ -58,6 +59,7 @@ class Process {
                                std::vector<Particle> &, std::vector<Particle> &,
                                std::vector<Particle> &) const;
     FourVector ExtractQ(const Event &) const;
+    std::vector<std::optional<size_t>> PositionPartners() const;
     double UnweightEff() const { return std::abs(m_xsec.Mean()) / m_unweighter->MaxValue(); }
     bool operator==(const Process &other) const { return m_info == other.m_info; }
 
@@ -75,6 +77,10 @@ class Process {
     refParticles SelectParticles(const refParticles &, const refParticles &,
                                  const std::vector<PID> &, const std::vector<FourVector> &,
                                  ParticleStatus) const;
+    refParticles PickParticles(const refParticles &, const refParticles &,
+                               const std::vector<PID> &) const;
+    bool PauliAllowed(const refParticles &, const std::vector<FourVector> &,
+                      const std::shared_ptr<Nucleus> &) const;
 
     // Variables
     ProcessInfo m_info;
@@ -92,7 +98,9 @@ class ProcessGroup {
   public:
     ProcessGroup() {}
     ProcessGroup(std::shared_ptr<Beam> beam, std::shared_ptr<Nucleus> nucleus)
-        : m_beam{std::move(beam)}, m_nucleus{std::move(nucleus)} {}
+        : m_beam{std::move(beam)}, m_nucleus{std::move(nucleus)} {
+        PauliBlocker(m_nucleus);
+    }
     void CrossSection(Event &, std::optional<size_t>);
     size_t SelectProcess() const;
 
@@ -125,6 +133,9 @@ class ProcessGroup {
     double &MaxWeight() { return m_maxweight; }
     void SetOptimize(bool optimize) { b_optimize = optimize; }
     size_t Multiplicity() const { return m_processes[0].Info().Multiplicity(); }
+    void PauliBlocker(std::shared_ptr<Nucleus>);
+    double PauliBlockingFactor(const PID &, const Particle &) const;
+    double PauliBlockingFactor(const Process &, const std::vector<Particle> &) const;
 
     // Metadata handlers
     std::vector<ProcessMetadata> Metadata() const;
@@ -155,6 +166,13 @@ class ProcessGroup {
     std::vector<double> m_process_weights;
     double m_maxweight{};
     bool b_optimize{true}, b_calc_weights{};
+
+    // Pauli block
+    static size_t PauliTableIndex(const PID &struck, const PID &outgoing) {
+        return 2 * (struck == PID::proton() ? 0u : 1u) + (outgoing == PID::proton() ? 0u : 1u);
+    }
+    std::array<std::vector<double>, 4> m_pauli_unblocked{};
+    double m_pauli_dp{1.0};
 };
 
 std::vector<int> AllProcessIDs(const std::vector<ProcessGroup> &);

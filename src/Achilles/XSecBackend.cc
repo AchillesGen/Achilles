@@ -251,6 +251,10 @@ double achilles::SherpaLeptonicBackend::CrossSection(const Event &event_in,
         }
     }
     p_sherpa->FillAmplitudes(spin_amps);
+    if(std::isnan(amps2) || std::isinf(amps2)) {
+        spdlog::warn("Unphysical squared amplitude: {}. Setting to zero.", amps2);
+        amps2 = 0;
+    }
 
     auto flux = FluxFactor(lepton_in.Momentum(), hadron_in[0].Momentum(), process_info);
     size_t nprotons = event.CurrentNucleus()->NProtons();

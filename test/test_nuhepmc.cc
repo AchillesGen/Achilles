@@ -43,6 +43,8 @@ TEST_CASE("Passes Validator", "[NuHepMC]") {
     {
         auto beam = std::make_shared<MockBeam>();
         auto nucleus = std::make_shared<MockNucleus>();
+        // ProcessGroup's constructor tabulates Pauli blocking; a free nucleon keeps it a no-op
+        ALLOW_CALL(*nucleus, NNucleons()).RETURN(size_t{1});
         YAML::Node config = YAML::Load(R"config(
         Processes:
             - Leptons: [11, [11]]
