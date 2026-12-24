@@ -102,7 +102,7 @@ class Cache {
     bool FindCachedState(std::size_t);
     template <typename T> bool SaveState(const T &object) {
         auto cachePath = Path() / fmt::format("{:x}", std::hash<T>{}(object));
-        if(fs::exists(cachePath)) spdlog::warn("Cache: Overwriting existing cache for {}", object);
+        if(fs::exists(cachePath)) spdlog::debug("Cache: Overwriting existing cache for {}", object);
         fs::create_directories(cachePath);
         return object.Save(cachePath);
     }

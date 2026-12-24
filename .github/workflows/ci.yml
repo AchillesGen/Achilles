@@ -210,7 +210,7 @@ jobs:
           for file in "${files[@]}"; do
             name=$(basename "$file" .yml)
             echo "::group::$name"
-            if ./bin/achilles "$file" && \
+            if ./bin/achilles -b "$file" && \
                python3 "$GITHUB_WORKSPACE/test/validate_xsec.py" achilles.log "$name"; then
               echo "::endgroup::"
             else

@@ -37,35 +37,37 @@ EXPECTED = {
 
 def extract_xsec(filename: str) -> Optional[Tuple[float, float]]:
     """
-    Extract cross section and error from the log file.
-
-    Args:
-        filename: Path to the log file
-
-    Returns:
-        Tuple of (cross_section, error) if found, None otherwise
+    Extract the cross section and error from the summary table in the log file:
+    the Total row when there are several process groups, otherwise the only row.
     """
+    number = r"[-+]?\d\.\d+[eE][-+]?\d+"
     try:
         with open(filename, 'r') as f:
-            content = f.read()
-
-        # Find the line containing "Total xsec:"
-        number_re = r"([-+]?\d*\.?\d+([eE][-+]?\d+)?)"
-        pattern = rf"Total xsec:\s+{number_re}\s+\+/-\s+{number_re}"
-        match = re.search(pattern, content)
-
-        if not match:
-            print("Error: Could not find cross section values in log file")
-            return None
-
-        return float(match.group(1)), float(match.group(3))
-
-    except FileNotFoundError:
-        print(f"Error: File {filename} not found")
+            lines = f.read().splitlines()
+    except OSError as e:
+        print(f"Error: Could not read {filename}: {e}")
         return None
-    except Exception as e:
-        print(f"Error: Failed to process file: {str(e)}")
+
+    header = next((i for i, line in enumerate(lines) if "Process group" in line), None)
+    if header is None:
+        print("Error: Could not find the cross section table in the log file")
         return None
+
+    rows = []
+    for line in lines[header + 1:]:
+        # The table ends at the first line without a border
+        if not re.search(r"[│|─\-]", line):
+            break
+        values = re.findall(number, line)
+        if len(values) >= 2:
+            rows.append((line, float(values[0]), float(values[1])))
+    total = [row for row in rows if re.search(r"\bTotal\b", row[0])]
+    if total:
+        return total[0][1:]
+    if len(rows) == 1:
+        return rows[0][1:]
+    print("Error: Could not find the total cross section in the log file")
+    return None
 
 
 def calculate_significance(measured: float, measured_err: float,
